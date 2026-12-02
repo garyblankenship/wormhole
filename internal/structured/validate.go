@@ -3,7 +3,7 @@ package structured
 import (
 	"fmt"
 
-	"github.com/garyblankenship/wormhole/v3/types"
+	"github.com/garyblankenship/wormhole/v4/types"
 )
 
 // Validate applies interface schemas or JSON Schema constraints to final data.

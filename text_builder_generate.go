@@ -2,10 +2,11 @@ package wormhole
 
 import (
 	"context"
+	"errors"
 	"sync"
 
-	"github.com/garyblankenship/wormhole/v3/internal/structured"
-	"github.com/garyblankenship/wormhole/v3/types"
+	"github.com/garyblankenship/wormhole/v4/internal/structured"
+	"github.com/garyblankenship/wormhole/v4/types"
 )
 
 // Generate executes the request and returns a response
@@ -27,13 +28,26 @@ func (b *TextRequestBuilder) Generate(ctx context.Context) (*types.TextResponse,
 	modelsToTry := make([]string, 0, 1+len(b.fallbackModels))
 	modelsToTry = append(modelsToTry, baseRequest.Model)
 	modelsToTry = append(modelsToTry, b.fallbackModels...)
+	wormhole := b.getWormhole()
+	toolsEnabled := b.shouldAutoExecuteTools(wormhole) && baseRequest.ProviderOptions["structured_mode"] != "tools"
+	registry := wormhole.toolRegistry
+	maxIterations := b.maxToolIterations
+	if maxIterations <= 0 {
+		maxIterations = 10
+	}
+	var toolRevisions map[string]uint64
+	if toolsEnabled {
+		registry, baseRequest.Tools, toolRevisions = registry.snapshot(baseRequest.Tools)
+	}
+	providerFallbacks := append([]TextRoute(nil), b.providerFallbacks...)
 	idempotencyRequest := textIdempotencyRequest{
 		Request:           baseRequest,
 		FallbackModels:    append([]string(nil), b.fallbackModels...),
-		ProviderFallbacks: append([]TextRoute(nil), b.providerFallbacks...),
+		ProviderFallbacks: providerFallbacks,
+		AutoExecuteTools:  toolsEnabled,
+		MaxToolIterations: maxIterations,
+		ToolRevisions:     toolRevisions,
 	}
-	wormhole := b.getWormhole()
-	toolsEnabled := b.shouldAutoExecuteTools(wormhole)
 	if len(b.fallbackModels) == 0 && len(b.providerFallbacks) == 0 {
 		if err := wormhole.validateModelAttempt(b.getProvider(), baseRequest.Model, textModelCapabilities, textRequiredCapabilities(baseRequest, toolsEnabled, false)); err != nil {
 			if ctxErr := ctx.Err(); ctxErr != nil {
@@ -50,24 +64,33 @@ func (b *TextRequestBuilder) Generate(ctx context.Context) (*types.TextResponse,
 		if err := ctx.Err(); err != nil {
 			return nil, err
 		}
-		provider, release, err := b.getProviderWithBaseURLContext(ctx)
-		if err != nil {
-			return nil, err
+		provider, release, primaryInitErr := b.getProviderWithBaseURLContext(ctx)
+		if primaryInitErr != nil {
+			if err := ctx.Err(); err != nil {
+				return nil, err
+			}
+			release = func() {}
+		}
+		primaryName, _ := wormhole.resolveProviderName(b.getProvider())
+		if provider != nil {
+			primaryName = provider.Name()
 		}
 		release = sync.OnceFunc(release)
 		defer release()
 
 		var lastErr error
+		primaryAttempts := 0
 		for attempt, model := range modelsToTry {
 			if err := ctx.Err(); err != nil {
 				return nil, err
 			}
+			primaryAttempts++
 			request := cloneTextRequest(baseRequest)
 			request.Model = model
 			wormhole.emitAttempt(ctx, AttemptEvent{
 				Operation: "text.generate",
 				Phase:     AttemptStarted,
-				Provider:  provider.Name(),
+				Provider:  primaryName,
 				Model:     model,
 				Attempt:   attempt + 1,
 				Fallback:  attempt > 0,
@@ -76,19 +99,22 @@ func (b *TextRequestBuilder) Generate(ctx context.Context) (*types.TextResponse,
 			if err := ctx.Err(); err != nil {
 				return nil, err
 			}
-			err := wormhole.validateModelAttempt(b.getProvider(), model, textModelCapabilities, textRequiredCapabilities(request, toolsEnabled, false))
+			err := primaryInitErr
+			if err == nil {
+				err = wormhole.validateModelAttempt(b.getProvider(), model, textModelCapabilities, textRequiredCapabilities(request, toolsEnabled, false))
+			}
 			var resp *types.TextResponse
 			if err == nil {
 				if err := ctx.Err(); err != nil {
 					return nil, err
 				}
-				resp, err = b.executeGenerate(ctx, provider, request, b.getBaseURL())
+				resp, err = b.executeGenerate(ctx, provider, request, b.getBaseURL(), registry, toolsEnabled, maxIterations)
 			}
 			if err == nil {
 				wormhole.emitAttempt(ctx, AttemptEvent{
 					Operation: "text.generate",
 					Phase:     AttemptSuccess,
-					Provider:  provider.Name(),
+					Provider:  primaryName,
 					Model:     model,
 					Attempt:   attempt + 1,
 					Fallback:  attempt > 0,
@@ -96,29 +122,40 @@ func (b *TextRequestBuilder) Generate(ctx context.Context) (*types.TextResponse,
 				return resp, nil
 			}
 			if ctxErr := ctx.Err(); ctxErr != nil {
+				var continuation *toolContinuationError
+				if errors.As(err, &continuation) {
+					return nil, err
+				}
 				return nil, ctxErr
 			}
 			wormhole.emitAttempt(ctx, AttemptEvent{
 				Operation: "text.generate",
 				Phase:     AttemptError,
-				Provider:  provider.Name(),
+				Provider:  primaryName,
 				Model:     model,
 				Attempt:   attempt + 1,
 				Fallback:  attempt > 0,
 				Error:     err,
 			})
 			lastErr = err
+			var continuation *toolContinuationError
+			if errors.As(err, &continuation) {
+				return nil, err
+			}
+			if primaryInitErr != nil {
+				break
+			}
 		}
 		release()
 		if err := ctx.Err(); err != nil {
 			return nil, err
 		}
 
-		for routeIndex, route := range b.providerFallbacks {
+		for routeIndex, route := range providerFallbacks {
 			if err := ctx.Err(); err != nil {
 				return nil, err
 			}
-			attempt := len(modelsToTry) + routeIndex + 1
+			attempt := primaryAttempts + routeIndex + 1
 			wormhole.emitAttempt(ctx, AttemptEvent{
 				Operation: "text.generate",
 				Phase:     AttemptStarted,
@@ -148,7 +185,7 @@ func (b *TextRequestBuilder) Generate(ctx context.Context) (*types.TextResponse,
 				if err := ctx.Err(); err != nil {
 					return nil, err
 				}
-				return b.executeGenerate(ctx, provider, request, "")
+				return b.executeGenerate(ctx, provider, request, "", registry, toolsEnabled, maxIterations)
 			}()
 			if err == nil {
 				wormhole.emitAttempt(ctx, AttemptEvent{
@@ -163,6 +200,10 @@ func (b *TextRequestBuilder) Generate(ctx context.Context) (*types.TextResponse,
 			}
 
 			if ctxErr := ctx.Err(); ctxErr != nil {
+				var continuation *toolContinuationError
+				if errors.As(err, &continuation) {
+					return nil, err
+				}
 				return nil, ctxErr
 			}
 			wormhole.emitAttempt(ctx, AttemptEvent{
@@ -175,6 +216,10 @@ func (b *TextRequestBuilder) Generate(ctx context.Context) (*types.TextResponse,
 				Error:     err,
 			})
 			lastErr = err
+			var continuation *toolContinuationError
+			if errors.As(err, &continuation) {
+				return nil, err
+			}
 			if err := ctx.Err(); err != nil {
 				return nil, err
 			}
@@ -185,7 +230,7 @@ func (b *TextRequestBuilder) Generate(ctx context.Context) (*types.TextResponse,
 }
 
 // executeGenerate performs the actual generation with the current request settings
-func (b *TextRequestBuilder) executeGenerate(ctx context.Context, provider types.Provider, request *types.TextRequest, baseURL string) (*types.TextResponse, error) {
+func (b *TextRequestBuilder) executeGenerate(ctx context.Context, provider types.Provider, request *types.TextRequest, baseURL string, registry *ToolRegistry, toolsEnabled bool, maxIterations int) (*types.TextResponse, error) {
 	// Check if we should enable automatic tool execution
 	wormhole := b.getWormhole()
 	if err := wormhole.validateFileOwnership(request.Messages, provider.Name()); err != nil {
@@ -199,7 +244,7 @@ func (b *TextRequestBuilder) executeGenerate(ctx context.Context, provider types
 		return nil, err
 	}
 	request = &adapted
-	shouldAutoExecuteTools := b.shouldAutoExecuteTools(wormhole) && schema == nil
+	shouldAutoExecuteTools := toolsEnabled && schema == nil
 	handler := types.TextHandler(provider.Text)
 	if wormhole.providerMiddleware != nil {
 		handler = wormhole.providerMiddleware.ApplyText(handler)
@@ -207,13 +252,9 @@ func (b *TextRequestBuilder) executeGenerate(ctx context.Context, provider types
 
 	// If auto-execution is enabled, use the tool executor
 	if shouldAutoExecuteTools {
-		executor := wormhole.newToolExecutor(wormhole.toolRegistry)
-		maxIterations := b.maxToolIterations
-		if maxIterations == 0 {
-			maxIterations = 10 // Default
-		}
+		executor := wormhole.newToolExecutor(registry)
 
-		return executor.executeWithTools(ctx, *request, handler, maxIterations)
+		return executor.executeWithToolSnapshot(ctx, *request, handler, maxIterations)
 	}
 
 	// Standard execution without automatic tool handling

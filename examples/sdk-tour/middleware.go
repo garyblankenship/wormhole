@@ -8,8 +8,8 @@ import (
 	"strings"
 	"time"
 
-	wormhole "github.com/garyblankenship/wormhole/v3"
-	"github.com/garyblankenship/wormhole/v3/middleware"
+	wormhole "github.com/garyblankenship/wormhole/v4"
+	"github.com/garyblankenship/wormhole/v4/middleware"
 )
 
 func middlewareExample(ctx context.Context, j *journey) error {

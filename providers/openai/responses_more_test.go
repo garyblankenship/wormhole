@@ -1,12 +1,13 @@
 package openai
 
 import (
+	"encoding/json"
 	"testing"
 
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 
-	"github.com/garyblankenship/wormhole/v3/types"
+	"github.com/garyblankenship/wormhole/v4/types"
 )
 
 // responseFunctionCallToToolCall must flag a malformed tool-call arguments JSON
@@ -43,8 +44,7 @@ func TestResponseFunctionCallToToolCall_ValidArgs(t *testing.T) {
 	assert.False(t, tc.ArgsInvalid)
 	assert.Empty(t, tc.ArgsParseError)
 	require.NotNil(t, tc.Arguments)
-	assert.Equal(t, float64(1), tc.Arguments["x"])
-	_ = types.ToolCall{} // keep types import explicit alongside ToolCall fields under test
+	assert.Equal(t, json.Number("1"), tc.Arguments["x"])
 }
 
 func TestResponseFunctionCallToToolCall_EmptyArgsAndIDFallback(t *testing.T) {

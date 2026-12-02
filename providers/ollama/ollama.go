@@ -5,11 +5,11 @@ import (
 	"encoding/json"
 	"net/http"
 
-	"github.com/garyblankenship/wormhole/v3/internal/structured"
-	"github.com/garyblankenship/wormhole/v3/providers"
-	providerstream "github.com/garyblankenship/wormhole/v3/providers/internal/stream"
-	transform "github.com/garyblankenship/wormhole/v3/providers/internal/transform"
-	"github.com/garyblankenship/wormhole/v3/types"
+	"github.com/garyblankenship/wormhole/v4/internal/structured"
+	"github.com/garyblankenship/wormhole/v4/providers"
+	providerstream "github.com/garyblankenship/wormhole/v4/providers/internal/stream"
+	transform "github.com/garyblankenship/wormhole/v4/providers/internal/transform"
+	"github.com/garyblankenship/wormhole/v4/types"
 )
 
 // No default base URLs - Ollama must be configured with explicit URL

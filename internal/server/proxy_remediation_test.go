@@ -13,9 +13,9 @@ import (
 	"testing"
 	"time"
 
-	wormhole "github.com/garyblankenship/wormhole/v3"
-	"github.com/garyblankenship/wormhole/v3/types"
-	wmtest "github.com/garyblankenship/wormhole/v3/wormholetest"
+	wormhole "github.com/garyblankenship/wormhole/v4"
+	"github.com/garyblankenship/wormhole/v4/types"
+	wmtest "github.com/garyblankenship/wormhole/v4/wormholetest"
 )
 
 type remediationStreamProvider struct {

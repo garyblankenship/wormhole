@@ -1,8 +1,8 @@
 package openai
 
 import (
-	"github.com/garyblankenship/wormhole/v3/internal/pool"
-	"github.com/garyblankenship/wormhole/v3/types"
+	"github.com/garyblankenship/wormhole/v4/internal/pool"
+	"github.com/garyblankenship/wormhole/v4/types"
 )
 
 func (p *Provider) transformResponsesInput(messages []types.Message) ([]map[string]any, error) {

@@ -5,7 +5,7 @@ import (
 	"crypto/sha256"
 	"fmt"
 
-	"github.com/garyblankenship/wormhole/v3/types"
+	"github.com/garyblankenship/wormhole/v4/types"
 )
 
 // TypedCacheMiddleware caches detached non-stream responses. Cache keys include

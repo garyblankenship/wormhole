@@ -1,6 +1,6 @@
 package ollama
 
-import "github.com/garyblankenship/wormhole/v3/types"
+import "github.com/garyblankenship/wormhole/v4/types"
 
 func (p *Provider) rejectFileReferences(messages []types.Message) error {
 	for _, message := range messages {

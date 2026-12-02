@@ -4,7 +4,8 @@ import (
 	"context"
 	"errors"
 
-	"github.com/garyblankenship/wormhole/v3/types"
+	providerstream "github.com/garyblankenship/wormhole/v4/providers/internal/stream"
+	"github.com/garyblankenship/wormhole/v4/types"
 )
 
 type accumulatedToolCall struct {
@@ -19,10 +20,11 @@ type accumulatedToolCall struct {
 // guards every send with ctx so it exits when the consumer stops reading.
 // On the terminal chunk (FinishReason set), assembled tool calls are attached
 // to that chunk's ToolCalls before it is forwarded.
-func (p *Provider) accumulatingStream(ctx context.Context, in <-chan types.TextChunk) <-chan types.TextChunk {
+func (p *Provider) accumulatingStream(ctx context.Context, in <-chan types.TextChunk, cancel context.CancelFunc) <-chan types.TextChunk {
 	out := make(chan types.TextChunk)
 	go func() {
 		defer close(out)
+		defer cancel()
 		acc := newStreamFragmentAccumulator()
 		flushed := false
 	loop:
@@ -38,19 +40,15 @@ func (p *Provider) accumulatingStream(ctx context.Context, in <-chan types.TextC
 				}
 				chunk = next
 			}
-			// Delta is authoritative when the parser also exposes compatibility aliases.
-			var fragments []types.ToolCall
-			if chunk.Delta != nil {
-				fragments = chunk.Delta.ToolCalls
-			}
-			if len(fragments) == 0 && !chunk.IsDone() && chunk.Error == nil {
-				fragments = chunk.ToolCalls
-				if len(fragments) == 0 && chunk.ToolCall != nil {
-					fragments = []types.ToolCall{*chunk.ToolCall}
-				}
-			}
 			if !flushed {
-				acc.add(fragments)
+				if err := acc.add(streamToolFragments(chunk)); err != nil {
+					cancel()
+					select {
+					case out <- types.TextChunk{Error: err}:
+					case <-ctx.Done():
+					}
+					return
+				}
 			}
 			// Fragments are consumed here; only completed calls leave the accumulator.
 			if chunk.Delta != nil {
@@ -93,6 +91,20 @@ func (p *Provider) accumulatingStream(ctx context.Context, in <-chan types.TextC
 	return out
 }
 
+// streamToolFragments prefers the parser's delta over compatibility aliases.
+func streamToolFragments(chunk types.TextChunk) []types.ToolCall {
+	if chunk.Delta != nil && len(chunk.Delta.ToolCalls) > 0 {
+		return chunk.Delta.ToolCalls
+	}
+	if chunk.IsDone() || chunk.Error != nil {
+		return nil
+	}
+	if len(chunk.ToolCalls) == 0 && chunk.ToolCall != nil {
+		return []types.ToolCall{*chunk.ToolCall}
+	}
+	return chunk.ToolCalls
+}
+
 // streamFragmentAccumulator stitches []types.ToolCall fragments (as emitted by
 // convertToolCalls) into complete tool calls. OpenAI opens each tool call with a
 // fragment carrying id+name (and index 0,1,2...); subsequent fragments for that
@@ -100,8 +112,9 @@ func (p *Provider) accumulatingStream(ctx context.Context, in <-chan types.TextC
 // Fragments are merged by their stream index so interleaved tool-call deltas
 // route to the correct call.
 type streamFragmentAccumulator struct {
-	calls map[int]*accumulatedToolCall // keyed by stream index
-	order []int                        // first-seen index ordering
+	calls         map[int]*accumulatedToolCall // keyed by stream index
+	order         []int                        // first-seen index ordering
+	argumentBytes int
 }
 
 func newStreamFragmentAccumulator() *streamFragmentAccumulator {
@@ -110,12 +123,18 @@ func newStreamFragmentAccumulator() *streamFragmentAccumulator {
 	}
 }
 
-func (s *streamFragmentAccumulator) add(frags []types.ToolCall) {
+func (s *streamFragmentAccumulator) add(frags []types.ToolCall) error {
 	for _, f := range frags {
 		raw := ""
 		if f.Function != nil {
 			raw = f.Function.Arguments
 		}
+		if len(raw) > providerstream.MaxToolArgumentsBytes-s.argumentBytes {
+			clear(s.calls)
+			s.order = nil
+			return types.ErrStreamToolArgumentsLimit
+		}
+		s.argumentBytes += len(raw)
 		acc, ok := s.calls[f.Index]
 		if !ok {
 			acc = &accumulatedToolCall{}
@@ -133,6 +152,7 @@ func (s *streamFragmentAccumulator) add(frags []types.ToolCall) {
 		}
 		acc.args = append(acc.args, raw...)
 	}
+	return nil
 }
 
 func (s *streamFragmentAccumulator) finish() []types.ToolCall {

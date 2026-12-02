@@ -3,8 +3,8 @@ package ollama
 import (
 	"context"
 
-	"github.com/garyblankenship/wormhole/v3/providers"
-	"github.com/garyblankenship/wormhole/v3/types"
+	"github.com/garyblankenship/wormhole/v4/providers"
+	"github.com/garyblankenship/wormhole/v4/types"
 )
 
 func (p *Provider) streamMetadata(ctx context.Context, in <-chan types.TextChunk, metadata *types.ResponseMetadata) <-chan types.TextChunk {

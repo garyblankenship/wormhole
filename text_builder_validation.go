@@ -3,7 +3,7 @@ package wormhole
 import (
 	"encoding/json"
 
-	"github.com/garyblankenship/wormhole/v3/types"
+	"github.com/garyblankenship/wormhole/v4/types"
 )
 
 // ToJSON returns the request as JSON

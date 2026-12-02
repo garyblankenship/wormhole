@@ -3,8 +3,8 @@ package providers
 import (
 	"time"
 
-	"github.com/garyblankenship/wormhole/v3/config"
-	"github.com/garyblankenship/wormhole/v3/types"
+	"github.com/garyblankenship/wormhole/v4/config"
+	"github.com/garyblankenship/wormhole/v4/types"
 )
 
 // ExtractTLSConfigFromProviderConfig extracts TLS configuration from a ProviderConfig.

@@ -9,7 +9,7 @@ import (
 	"math"
 	"slices"
 
-	"github.com/garyblankenship/wormhole/v3/types"
+	"github.com/garyblankenship/wormhole/v4/types"
 )
 
 func embeddingExample(ctx context.Context, j *journey) error {

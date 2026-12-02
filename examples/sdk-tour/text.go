@@ -4,7 +4,7 @@ import (
 	"context"
 	"errors"
 
-	"github.com/garyblankenship/wormhole/v3/types"
+	"github.com/garyblankenship/wormhole/v4/types"
 )
 
 func textExample(ctx context.Context, j *journey) error {

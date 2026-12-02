@@ -4,7 +4,7 @@ import (
 	"context"
 	"time"
 
-	"github.com/garyblankenship/wormhole/v3/types"
+	"github.com/garyblankenship/wormhole/v4/types"
 )
 
 // ModelFetcher defines the interface for fetching models from a provider

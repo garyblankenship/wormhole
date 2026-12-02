@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"fmt"
 	"io"
+	"reflect"
 )
 
 // ToolChoiceType represents the type of tool choice
@@ -103,6 +104,25 @@ type ToolCallFunction struct {
 	Arguments string `json:"arguments"`
 }
 
+// UnmarshalJSON keeps cached and serialized tool calls as precise as provider
+// responses, without changing numeric decoding in unrelated response metadata.
+func (call *ToolCall) UnmarshalJSON(data []byte) error {
+	type plain ToolCall
+	wire := struct {
+		*plain
+		Arguments json.RawMessage `json:"arguments"`
+	}{plain: (*plain)(call)}
+	if err := json.Unmarshal(data, &wire); err != nil {
+		return err
+	}
+	if wire.Arguments == nil {
+		return nil
+	}
+	decoder := json.NewDecoder(bytes.NewReader(wire.Arguments))
+	decoder.UseNumber()
+	return decoder.Decode(&call.Arguments)
+}
+
 // NormalizeToolCall reconciles the provider-neutral and OpenAI-compatible
 // representations of a tool call. The provider-neutral Name and Arguments
 // fields are authoritative when present; the nested Function fills missing
@@ -122,6 +142,7 @@ func NormalizeToolCall(src ToolCall) (ToolCall, error) {
 	var nestedArguments map[string]any
 	if dst.Function != nil && dst.Function.Arguments != "" {
 		decoder := json.NewDecoder(bytes.NewBufferString(dst.Function.Arguments))
+		decoder.UseNumber()
 		if err := decoder.Decode(&nestedArguments); err != nil {
 			return ToolCall{}, fmt.Errorf("tool call %q has malformed function arguments: %w", dst.ID, err)
 		}
@@ -144,7 +165,7 @@ func NormalizeToolCall(src ToolCall) (ToolCall, error) {
 		if err != nil {
 			return ToolCall{}, fmt.Errorf("tool call %q has malformed function arguments: %w", dst.ID, err)
 		}
-		if !bytes.Equal(topJSON, nestedJSON) {
+		if !bytes.Equal(topJSON, nestedJSON) && !equalToolArguments(topArguments, nestedArguments) {
 			return ToolCall{}, fmt.Errorf("tool call %q has conflicting argument representations", dst.ID)
 		}
 	case topArguments == nil && nestedArguments != nil:
@@ -161,6 +182,41 @@ func NormalizeToolCall(src ToolCall) (ToolCall, error) {
 	dst.Arguments = CloneMap(topArguments)
 	dst.Function = &ToolCallFunction{Name: name, Arguments: string(argumentsJSON)}
 	return dst, nil
+}
+
+// equalToolArguments accepts equivalent JSON numbers across map-based callers
+// and the lossless numeric literals decoded from provider responses.
+func equalToolArguments(a, b any) bool {
+	if equalSchemaNumbers(a, b) {
+		return true
+	}
+	switch left := a.(type) {
+	case map[string]any:
+		right, ok := b.(map[string]any)
+		if !ok || len(left) != len(right) {
+			return false
+		}
+		for key, value := range left {
+			other, exists := right[key]
+			if !exists || !equalToolArguments(value, other) {
+				return false
+			}
+		}
+		return true
+	case []any:
+		right, ok := b.([]any)
+		if !ok || len(left) != len(right) {
+			return false
+		}
+		for index, value := range left {
+			if !equalToolArguments(value, right[index]) {
+				return false
+			}
+		}
+		return true
+	default:
+		return reflect.DeepEqual(a, b)
+	}
 }
 
 // ToolResult represents the result of a tool execution

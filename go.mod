@@ -1,4 +1,4 @@
-module github.com/garyblankenship/wormhole/v3
+module github.com/garyblankenship/wormhole/v4
 
 go 1.25.0
 

@@ -224,7 +224,7 @@
 //
 // Use the testing package for mocks:
 //
-//	import whtest "github.com/garyblankenship/wormhole/v3/wormholetest"
+//	import whtest "github.com/garyblankenship/wormhole/v4/wormholetest"
 //
 //	mock := whtest.NewMockProvider("test").
 //	    WithTextResponse(types.TextResponse{Text: "mocked"})

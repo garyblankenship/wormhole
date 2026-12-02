@@ -7,7 +7,7 @@ import (
 	"strings"
 	"time"
 
-	"github.com/garyblankenship/wormhole/v3/types"
+	"github.com/garyblankenship/wormhole/v4/types"
 )
 
 type responsesLiveTool struct {
@@ -19,8 +19,7 @@ type responsesLiveTool struct {
 
 func (p *proxy) streamResponses(w http.ResponseWriter, r *http.Request, execution responsesExecution) {
 	model := execution.model
-	flusher, ok := w.(http.Flusher)
-	if !ok {
+	if _, ok := w.(http.Flusher); !ok {
 		writeError(w, http.StatusInternalServerError, "streaming_unsupported", "Streaming not supported", "api_error")
 		return
 	}
@@ -38,6 +37,9 @@ func (p *proxy) streamResponses(w http.ResponseWriter, r *http.Request, executio
 	if ctx.Err() != nil {
 		return
 	}
+	flusher := newStreamResponseWriter(w, cancel)
+	defer flusher.clearDeadline()
+	w = flusher
 	responseID := fmt.Sprintf("resp_wh-%d", time.Now().UnixNano())
 	messageID := fmt.Sprintf("msg_wh-%d", time.Now().UnixNano())
 	createdAt := time.Now().Unix()

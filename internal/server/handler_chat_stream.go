@@ -6,13 +6,12 @@ import (
 	"io"
 	"net/http"
 
-	wormhole "github.com/garyblankenship/wormhole/v3"
-	"github.com/garyblankenship/wormhole/v3/types"
+	wormhole "github.com/garyblankenship/wormhole/v4"
+	"github.com/garyblankenship/wormhole/v4/types"
 )
 
 func (p *proxy) streamChat(w http.ResponseWriter, r *http.Request, builder *wormhole.TextRequestBuilder, model string, extensions ...*WormholeRequest) {
-	flusher, ok := w.(http.Flusher)
-	if !ok {
+	if _, ok := w.(http.Flusher); !ok {
 		writeError(w, http.StatusInternalServerError, "streaming_unsupported",
 			"Streaming not supported", "api_error")
 		return
@@ -26,6 +25,9 @@ func (p *proxy) streamChat(w http.ResponseWriter, r *http.Request, builder *worm
 		writeUpstreamError(w, err)
 		return
 	}
+	flusher := newStreamResponseWriter(w, cancel)
+	defer flusher.clearDeadline()
+	w = flusher
 
 	var extension *WormholeRequest
 	if len(extensions) > 0 {

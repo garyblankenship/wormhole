@@ -5,7 +5,7 @@ import (
 	"fmt"
 	"strings"
 
-	"github.com/garyblankenship/wormhole/v3/types"
+	"github.com/garyblankenship/wormhole/v4/types"
 )
 
 func translateResponsesTools(input []responsesTool, selection responsesToolChoiceSelection) ([]types.Tool, map[string]bool, error) {

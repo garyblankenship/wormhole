@@ -29,8 +29,10 @@ Upgrading from v2? See the [v3 migration guide](docs/v3-migration.md). The
 ## Open A Portal
 
 ```bash
-go get github.com/garyblankenship/wormhole/v3@latest
+go get github.com/garyblankenship/wormhole/v4@latest
 ```
+
+Upgrading from v3? See the [v4 migration guide](docs/v4-migration.md).
 
 ```go
 package main
@@ -40,7 +42,7 @@ import (
 	"fmt"
 	"os"
 
-	"github.com/garyblankenship/wormhole/v3"
+	"github.com/garyblankenship/wormhole/v4"
 )
 
 func main() {
@@ -361,6 +363,14 @@ for _, emb := range resp.Embeddings {
 	fmt.Println(emb.Index, len(emb.Embedding))
 }
 ```
+
+Each effective input must have exactly one result at its zero-based index.
+`Generate` preserves the provider's order, so use `Index` to match a vector
+to its input. A missing vector, duplicate index or out-of-range index fails
+the whole request. The proxy returns HTTP 502 for these provider errors.
+For OpenAI-compatible providers, an `input` override determines the expected
+count. A flat token array denotes one input. `GenerateBatched` also requires
+one result per original sub-batch input and assembles results in input order.
 
 For an OpenAI-compatible base64 representation, request
 `EncodingFormat(types.EmbeddingEncodingBase64)`. Each result then uses
@@ -790,6 +800,26 @@ Model prefixes select a built-in or custom configured provider (prefix-only stri
 | `ollama/llama3.2` | Ollama | `llama3.2` |
 | `gpt-5.6` | default provider | `gpt-5.6` |
 
+Give clients a stable model name with a repeatable startup flag:
+
+```bash
+./wormhole serve --model-alias support-chat=anthropic/claude-sonnet-5 \
+  --model-alias search-vector=openai/text-embedding-3-small
+```
+
+Send `"model":"support-chat"` from any client. Restart the proxy with a new
+target to move clients together. All model-taking endpoints resolve aliases
+before applying provider-specific controls. Responses and streams report the
+concrete model as on a direct route. Rerank uses the upstream response model
+when supplied.
+
+Aliases match exact, case-sensitive bare names and take precedence over a
+default provider's model of the same name. Use `provider/model` to address
+that model directly. Names start with an ASCII letter or digit and may also
+contain dots, underscores and hyphens. Duplicate aliases, reserved provider
+names and targets with an unconfigured provider fail startup. The part after
+the first slash is the literal upstream model ID, including any further slashes.
+
 Supported proxy endpoints:
 
 | Method | Path |
@@ -803,8 +833,9 @@ Supported proxy endpoints:
 
 `/v1/models` performs best-effort aggregation across provider catalogs. It
 returns HTTP 200 with models from every catalog that succeeds and omits
-providers whose catalogs fail. If every provider catalog fails, it returns an
-empty model list. The response does not include failure metadata or telemetry.
+providers whose catalogs fail. Configured aliases appear under their bare names,
+even when a target catalog is unavailable. With no aliases and no successful
+catalogs, the model list is empty.
 
 `/v1/chat/completions` accepts `frequency_penalty`, `presence_penalty`, `seed`,
 `n` (currently only `1`), and `parallel_tool_calls`, subject to the provider
@@ -952,7 +983,7 @@ Use the mock provider to test application logic without network calls. Burning
 real tokens to unit-test branching logic is not science; it is a billing event.
 
 ```go
-import wmtest "github.com/garyblankenship/wormhole/v3/wormholetest"
+import wmtest "github.com/garyblankenship/wormhole/v4/wormholetest"
 
 func TestSummarize(t *testing.T) {
 	mock := wmtest.NewMockProvider("openai").

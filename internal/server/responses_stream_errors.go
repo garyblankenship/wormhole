@@ -8,7 +8,7 @@ import (
 	"net/http"
 	"strings"
 
-	"github.com/garyblankenship/wormhole/v3/types"
+	"github.com/garyblankenship/wormhole/v4/types"
 )
 
 type responsesSSEWriter struct {

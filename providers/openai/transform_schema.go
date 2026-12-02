@@ -6,7 +6,7 @@ import (
 	"sort"
 	"strings"
 
-	"github.com/garyblankenship/wormhole/v3/types"
+	"github.com/garyblankenship/wormhole/v4/types"
 )
 
 // transformToolChoice converts tool choice to OpenAI format

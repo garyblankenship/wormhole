@@ -3,8 +3,9 @@ package wormhole
 import (
 	"context"
 	"fmt"
+	"sync/atomic"
 
-	"github.com/garyblankenship/wormhole/v3/types"
+	"github.com/garyblankenship/wormhole/v4/types"
 )
 
 // ==================== Multi-Turn Orchestration ====================
@@ -44,6 +45,31 @@ func (e *ToolExecutor) executeWithTools(
 	handler types.TextHandler,
 	maxIterations int,
 ) (*types.TextResponse, error) {
+	registry, tools, _ := e.registry.snapshot(request.Tools)
+	request.Tools = tools
+	return e.withRegistry(registry).executeWithToolSnapshot(ctx, request, handler, maxIterations)
+}
+
+func (e *ToolExecutor) withRegistry(registry *ToolRegistry) *ToolExecutor {
+	return &ToolExecutor{
+		registry: registry, safetyConfig: e.safetyConfig, limiter: e.limiter,
+		adaptiveLimiter: e.adaptiveLimiter, breakers: e.breakers,
+		retryExecutor: e.retryExecutor, configErr: e.configErr, admission: e.admission,
+	}
+}
+
+func (e *ToolExecutor) executeWithToolSnapshot(
+	ctx context.Context, request types.TextRequest, handler types.TextHandler, maxIterations int,
+) (responseResult *types.TextResponse, resultErr error) {
+	execution := e.withRegistry(e.registry)
+	var effects atomic.Bool
+	execution.toolEffects = &effects
+	e = execution
+	defer func() {
+		if resultErr != nil && effects.Load() {
+			resultErr = &toolContinuationError{cause: resultErr}
+		}
+	}()
 	if maxIterations <= 0 {
 		maxIterations = 10 // Default safety limit
 	}
@@ -54,9 +80,14 @@ func (e *ToolExecutor) executeWithTools(
 	currentRequest.Messages = append([]types.Message(nil), request.Messages...)
 
 	// Ensure tools are set in the request
-	if len(currentRequest.Tools) == 0 {
-		// Get all tools from registry
-		currentRequest.Tools = e.registry.List()
+	currentRequest.Tools = types.CloneTools(request.Tools)
+	allowed := make(map[string]struct{}, len(currentRequest.Tools))
+	for _, tool := range currentRequest.Tools {
+		name := tool.Name
+		if name == "" && tool.Function != nil {
+			name = tool.Function.Name
+		}
+		allowed[name] = struct{}{}
 	}
 
 	iteration := 0
@@ -76,6 +107,15 @@ func (e *ToolExecutor) executeWithTools(
 		}
 		if err := e.validateToolCallBatch(response.ToolCalls); err != nil {
 			return nil, fmt.Errorf("invalid tool call batch: %w", err)
+		}
+		for _, call := range response.ToolCalls {
+			name := call.Name
+			if name == "" && call.Function != nil {
+				name = call.Function.Name
+			}
+			if _, ok := allowed[name]; !ok {
+				return nil, fmt.Errorf("tool %q was not offered in this request", name)
+			}
 		}
 
 		// Execute all tool calls
@@ -101,3 +141,9 @@ func (e *ToolExecutor) executeWithTools(
 	// Max iterations reached
 	return nil, fmt.Errorf("max tool execution iterations (%d) reached without final response", maxIterations)
 }
+
+// toolContinuationError fences replay once user code has started.
+type toolContinuationError struct{ cause error }
+
+func (e *toolContinuationError) Error() string { return e.cause.Error() }
+func (e *toolContinuationError) Unwrap() error { return e.cause }

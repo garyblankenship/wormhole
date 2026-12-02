@@ -2,23 +2,27 @@ package wormhole
 
 import (
 	"fmt"
+	"sort"
 	"sync"
 
-	"github.com/garyblankenship/wormhole/v3/types"
+	"github.com/garyblankenship/wormhole/v4/types"
 )
 
 // ToolRegistry manages registered tools in a thread-safe manner.
 // Tools can be registered at the client level and will be available
 // to all requests unless explicitly disabled.
 type ToolRegistry struct {
-	mu    sync.RWMutex
-	tools map[string]*types.ToolDefinition
+	mu       sync.RWMutex
+	tools    map[string]*types.ToolDefinition
+	revision uint64
+	versions map[string]uint64
 }
 
 // NewToolRegistry creates a new empty tool registry.
 func NewToolRegistry() *ToolRegistry {
 	return &ToolRegistry{
-		tools: make(map[string]*types.ToolDefinition),
+		tools:    make(map[string]*types.ToolDefinition),
+		versions: make(map[string]uint64),
 	}
 }
 
@@ -56,6 +60,11 @@ func (r *ToolRegistry) Register(name string, definition *types.ToolDefinition) {
 	r.mu.Lock()
 	defer r.mu.Unlock()
 	r.tools[name] = stored
+	r.revision++
+	if r.versions == nil {
+		r.versions = make(map[string]uint64)
+	}
+	r.versions[name] = r.revision
 }
 
 // Get retrieves a tool definition by name.
@@ -96,6 +105,8 @@ func (r *ToolRegistry) Unregister(name string) error {
 	}
 
 	delete(r.tools, name)
+	delete(r.versions, name)
+	r.revision++
 	return nil
 }
 
@@ -150,4 +161,37 @@ func (r *ToolRegistry) Clear() {
 	defer r.mu.Unlock()
 
 	r.tools = make(map[string]*types.ToolDefinition)
+	r.versions = make(map[string]uint64)
+	r.revision++
+}
+
+// snapshot fixes both the advertised definitions and their handlers for one run.
+func (r *ToolRegistry) snapshot(advertised []types.Tool) (*ToolRegistry, []types.Tool, map[string]uint64) {
+	r.mu.RLock()
+	defer r.mu.RUnlock()
+	if len(advertised) == 0 {
+		names := make([]string, 0, len(r.tools))
+		for name := range r.tools {
+			names = append(names, name)
+		}
+		sort.Strings(names)
+		for _, name := range names {
+			advertised = append(advertised, types.CloneTool(r.tools[name].Tool))
+		}
+	} else {
+		advertised = types.CloneTools(advertised)
+	}
+	snapshot := NewToolRegistry()
+	versions := make(map[string]uint64, len(advertised))
+	for _, tool := range advertised {
+		name := tool.Name
+		if name == "" && tool.Function != nil {
+			name = tool.Function.Name
+		}
+		if definition := r.tools[name]; definition != nil {
+			snapshot.tools[name] = cloneToolDefinition(definition)
+			versions[name] = r.versions[name]
+		}
+	}
+	return snapshot, advertised, versions
 }

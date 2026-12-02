@@ -9,8 +9,8 @@ import (
 	"sync/atomic"
 	"testing"
 
-	"github.com/garyblankenship/wormhole/v3/internal/structured"
-	"github.com/garyblankenship/wormhole/v3/types"
+	"github.com/garyblankenship/wormhole/v4/internal/structured"
+	"github.com/garyblankenship/wormhole/v4/types"
 )
 
 func TestV330StructuredControlledToolRoundTrip(t *testing.T) {

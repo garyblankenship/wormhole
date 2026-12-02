@@ -7,7 +7,7 @@ import (
 	"slices"
 	"strings"
 
-	"github.com/garyblankenship/wormhole/v3/types"
+	"github.com/garyblankenship/wormhole/v4/types"
 )
 
 var requestIDHeaders = []string{"x-request-id", "request-id", "anthropic-request-id", "x-goog-request-id", "x-amzn-requestid", "x-amz-request-id"}

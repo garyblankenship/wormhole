@@ -7,7 +7,7 @@ import (
 
 	"github.com/stretchr/testify/require"
 
-	wormhole "github.com/garyblankenship/wormhole/v3"
+	wormhole "github.com/garyblankenship/wormhole/v4"
 )
 
 func TestProxyChatThinkingForwarding(t *testing.T) {

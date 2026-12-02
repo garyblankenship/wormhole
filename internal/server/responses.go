@@ -3,7 +3,7 @@ package server
 import (
 	"net/http"
 
-	"github.com/garyblankenship/wormhole/v3/types"
+	"github.com/garyblankenship/wormhole/v4/types"
 )
 
 func (p *proxy) handleResponses(w http.ResponseWriter, r *http.Request) {
@@ -43,7 +43,7 @@ func (p *proxy) handleResponses(w http.ResponseWriter, r *http.Request) {
 
 	resp, err := execution.builder.Generate(r.Context())
 	if err != nil {
-		p.logger.Error("responses generation failed", "error", types.SafeErrorValue(err), "model", types.SafeLogString(req.Model))
+		p.logModelError("responses generation failed", req.Model, err)
 		writeUpstreamError(w, err)
 		return
 	}

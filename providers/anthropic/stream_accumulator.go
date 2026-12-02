@@ -5,7 +5,8 @@ import (
 	"encoding/json"
 	"errors"
 
-	"github.com/garyblankenship/wormhole/v3/types"
+	providerstream "github.com/garyblankenship/wormhole/v4/providers/internal/stream"
+	"github.com/garyblankenship/wormhole/v4/types"
 )
 
 // accumulatedToolCall buffers one in-flight Anthropic tool_use block.
@@ -19,19 +20,28 @@ type accumulatedToolCall struct {
 // streamFragmentAccumulator correlates Anthropic fragments by their wire
 // content-block index, which may include gaps occupied by text or thinking.
 type streamFragmentAccumulator struct {
-	calls     map[int]*accumulatedToolCall
-	order     []int
-	usage     *types.Usage
-	ambiguous bool // wire indices are not distinguishable; follow recency
-	synthetic int  // next synthetic slot key for collided indices
+	calls         map[int]*accumulatedToolCall
+	order         []int
+	usage         *types.Usage
+	ambiguous     bool // wire indices are not distinguishable; follow recency
+	synthetic     int  // next synthetic slot key for collided indices
+	argumentBytes int
 }
 
 func newStreamFragmentAccumulator() *streamFragmentAccumulator {
 	return &streamFragmentAccumulator{calls: make(map[int]*accumulatedToolCall)}
 }
 
-func (s *streamFragmentAccumulator) add(frags []types.ToolCall) {
+func (s *streamFragmentAccumulator) add(frags []types.ToolCall) error {
 	for _, fragment := range frags {
+		if fragment.Function != nil {
+			if len(fragment.Function.Arguments) > providerstream.MaxToolArgumentsBytes-s.argumentBytes {
+				clear(s.calls)
+				s.order = nil
+				return types.ErrStreamToolArgumentsLimit
+			}
+			s.argumentBytes += len(fragment.Function.Arguments)
+		}
 		index := fragment.Index
 		call, exists := s.calls[index]
 		if fragment.ID != "" && exists && call.id != "" && call.id != fragment.ID {
@@ -69,6 +79,7 @@ func (s *streamFragmentAccumulator) add(frags []types.ToolCall) {
 			call.args = append(call.args, fragment.Function.Arguments...)
 		}
 	}
+	return nil
 }
 
 func (s *streamFragmentAccumulator) finish() []types.ToolCall {
@@ -233,7 +244,10 @@ func (s *streamAssembly) apply(chunk types.StreamChunk) types.StreamChunk {
 		attachTerminalSnapshot(&chunk, s.citations, s.providerUsage)
 	}
 	if !s.flushed {
-		s.tools.add(pendingFragments(&chunk))
+		if err := s.tools.add(pendingFragments(&chunk)); err != nil {
+			s.flushed = true
+			return types.StreamChunk{Error: err}
+		}
 	}
 	settleToolCalls(&chunk, s.tools, &s.flushed)
 	return chunk
@@ -272,10 +286,11 @@ func emitChunk(ctx context.Context, out chan<- types.StreamChunk, chunk types.St
 // tool-call fragments. Sole closer of out; every send is ctx-guarded so the
 // goroutine exits if the consumer stops reading. On the terminal chunk
 // (FinishReason set via message_delta), assembled tool calls are attached.
-func (p *Provider) accumulatingStream(ctx context.Context, in <-chan types.StreamChunk) <-chan types.StreamChunk {
+func (p *Provider) accumulatingStream(ctx context.Context, in <-chan types.StreamChunk, cancel context.CancelFunc) <-chan types.StreamChunk {
 	out := make(chan types.StreamChunk)
 	go func() {
 		defer close(out)
+		defer cancel()
 		assembly := newStreamAssembly()
 		for {
 			select {
@@ -290,7 +305,11 @@ func (p *Provider) accumulatingStream(ctx context.Context, in <-chan types.Strea
 					}
 					return
 				}
-				if !emitChunk(ctx, out, assembly.apply(chunk)) {
+				assembled := assembly.apply(chunk)
+				if assembled.Error != nil {
+					cancel()
+				}
+				if !emitChunk(ctx, out, assembled) || assembled.Error != nil {
 					return
 				}
 			}

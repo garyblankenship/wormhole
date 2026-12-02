@@ -5,10 +5,10 @@ import (
 	"fmt"
 	"time"
 
-	structured "github.com/garyblankenship/wormhole/v3/internal/structured"
-	"github.com/garyblankenship/wormhole/v3/providers"
-	transform "github.com/garyblankenship/wormhole/v3/providers/internal/transform"
-	"github.com/garyblankenship/wormhole/v3/types"
+	structured "github.com/garyblankenship/wormhole/v4/internal/structured"
+	"github.com/garyblankenship/wormhole/v4/providers"
+	transform "github.com/garyblankenship/wormhole/v4/providers/internal/transform"
+	"github.com/garyblankenship/wormhole/v4/types"
 )
 
 const (

@@ -2,7 +2,6 @@ package wormhole
 
 import (
 	"context"
-	"encoding/json"
 	"fmt"
 )
 
@@ -59,18 +58,6 @@ func AgentAddTool[Args any, Result any](
 		return fmt.Errorf("failed to generate schema for tool %q: %w", name, err)
 	}
 
-	wrappedHandler := func(ctx context.Context, arguments map[string]any) (any, error) {
-		jsonBytes, err := json.Marshal(arguments)
-		if err != nil {
-			return nil, fmt.Errorf("failed to marshal arguments: %w", err)
-		}
-		var typedArgs Args
-		if err := json.Unmarshal(jsonBytes, &typedArgs); err != nil {
-			return nil, fmt.Errorf("failed to unmarshal arguments to %T: %w", typedArgs, err)
-		}
-		return handler(ctx, typedArgs)
-	}
-
-	builder.AddTool(name, description, schema, wrappedHandler)
+	builder.AddTool(name, description, schema, typedToolHandler(handler))
 	return nil
 }

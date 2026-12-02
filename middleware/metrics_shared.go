@@ -5,7 +5,7 @@ import (
 	"strings"
 	"time"
 
-	"github.com/garyblankenship/wormhole/v3/types"
+	"github.com/garyblankenship/wormhole/v4/types"
 )
 
 func withMeasuredRequest[Req any, Resp any](

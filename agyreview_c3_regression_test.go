@@ -10,8 +10,8 @@ import (
 	"testing"
 	"time"
 
-	"github.com/garyblankenship/wormhole/v3/internal/schemavalidation"
-	"github.com/garyblankenship/wormhole/v3/types"
+	"github.com/garyblankenship/wormhole/v4/internal/schemavalidation"
+	"github.com/garyblankenship/wormhole/v4/types"
 )
 
 func TestAgyreviewC301CooperativeCancellationPreservesErrorAndAdaptiveLatency(t *testing.T) {

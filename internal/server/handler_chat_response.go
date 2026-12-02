@@ -4,7 +4,7 @@ import (
 	"strconv"
 	"time"
 
-	"github.com/garyblankenship/wormhole/v3/types"
+	"github.com/garyblankenship/wormhole/v4/types"
 )
 
 func chatCompletionResponse(resp *types.TextResponse, model string, extension *WormholeRequest, now time.Time) ChatCompletionResponse {

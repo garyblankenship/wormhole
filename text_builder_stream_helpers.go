@@ -5,11 +5,11 @@ import (
 	"fmt"
 	"time"
 
-	"github.com/garyblankenship/wormhole/v3/internal/structured"
-	"github.com/garyblankenship/wormhole/v3/types"
+	"github.com/garyblankenship/wormhole/v4/internal/structured"
+	"github.com/garyblankenship/wormhole/v4/types"
 )
 
-func (b *TextRequestBuilder) openStream(ctx context.Context, cancel context.CancelFunc, provider types.Provider, request *types.TextRequest, baseURL string) (<-chan types.StreamChunk, error) {
+func (b CommonBuilder) openStream(ctx context.Context, cancel context.CancelFunc, provider types.Provider, request *types.TextRequest, baseURL string) (<-chan types.StreamChunk, error) {
 	if err := b.getWormhole().validateFileOwnership(request.Messages, provider.Name()); err != nil {
 		return nil, err
 	}

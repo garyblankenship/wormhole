@@ -8,7 +8,7 @@ import (
 	"sync"
 	"time"
 
-	"github.com/garyblankenship/wormhole/v3/types"
+	"github.com/garyblankenship/wormhole/v4/types"
 )
 
 // GetModelsWithStatus returns models for a provider along with a Stale flag,

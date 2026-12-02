@@ -5,9 +5,9 @@ import (
 	"fmt"
 	"time"
 
-	"github.com/garyblankenship/wormhole/v3"
-	"github.com/garyblankenship/wormhole/v3/middleware"
-	"github.com/garyblankenship/wormhole/v3/types"
+	"github.com/garyblankenship/wormhole/v4"
+	"github.com/garyblankenship/wormhole/v4/middleware"
+	"github.com/garyblankenship/wormhole/v4/types"
 )
 
 // Example addressing the specific DX issues from meesix feedback

@@ -7,7 +7,7 @@ import (
 	"net/http"
 	"strings"
 
-	"github.com/garyblankenship/wormhole/v3/types"
+	"github.com/garyblankenship/wormhole/v4/types"
 )
 
 // WormholeRequest selects additive provider-bridge controls. Unknown fields are

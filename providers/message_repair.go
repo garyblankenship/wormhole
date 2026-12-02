@@ -1,7 +1,7 @@
 package providers
 
 import (
-	"github.com/garyblankenship/wormhole/v3/types"
+	"github.com/garyblankenship/wormhole/v4/types"
 )
 
 // ValidateMessageSequence runs the same orphan/stranded detection as

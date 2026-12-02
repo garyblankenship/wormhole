@@ -8,9 +8,9 @@ import (
 
 	"github.com/stretchr/testify/require"
 
-	"github.com/garyblankenship/wormhole/v3"
-	"github.com/garyblankenship/wormhole/v3/types"
-	"github.com/garyblankenship/wormhole/v3/wormholetest"
+	"github.com/garyblankenship/wormhole/v4"
+	"github.com/garyblankenship/wormhole/v4/types"
+	"github.com/garyblankenship/wormhole/v4/wormholetest"
 )
 
 func collectClient(t *testing.T, provider types.Provider) *wormhole.Wormhole {

@@ -4,8 +4,8 @@ import (
 	"os"
 	"time"
 
-	"github.com/garyblankenship/wormhole/v3/middleware"
-	"github.com/garyblankenship/wormhole/v3/types"
+	"github.com/garyblankenship/wormhole/v4/middleware"
+	"github.com/garyblankenship/wormhole/v4/types"
 )
 
 // WithRateLimit returns an option to add rate limiting middleware

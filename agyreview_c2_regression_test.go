@@ -8,9 +8,9 @@ import (
 	"testing"
 	"time"
 
-	"github.com/garyblankenship/wormhole/v3/middleware"
-	"github.com/garyblankenship/wormhole/v3/types"
-	whtest "github.com/garyblankenship/wormhole/v3/wormholetest"
+	"github.com/garyblankenship/wormhole/v4/middleware"
+	"github.com/garyblankenship/wormhole/v4/types"
+	whtest "github.com/garyblankenship/wormhole/v4/wormholetest"
 )
 
 type c2FuncProvider struct {

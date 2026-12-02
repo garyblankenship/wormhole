@@ -4,7 +4,7 @@ import (
 	"context"
 	"fmt"
 
-	"github.com/garyblankenship/wormhole/v3/types"
+	"github.com/garyblankenship/wormhole/v4/types"
 )
 
 // Capability represents a provider/model capability.

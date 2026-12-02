@@ -7,7 +7,7 @@ import (
 	"net/http/httptest"
 	"testing"
 
-	"github.com/garyblankenship/wormhole/v3/types"
+	"github.com/garyblankenship/wormhole/v4/types"
 )
 
 func TestV330AnthropicUsageCitationsMetadata(t *testing.T) {
@@ -83,7 +83,7 @@ func TestV330AnthropicCitationStream(t *testing.T) {
 	}
 	close(in)
 	var final types.StreamChunk
-	for chunk := range p.accumulatingStream(context.Background(), in) {
+	for chunk := range p.accumulatingStream(context.Background(), in, func() {}) {
 		if chunk.IsDone() {
 			final = chunk
 		}

@@ -8,9 +8,9 @@ import (
 	"strings"
 	"sync"
 
-	providerstream "github.com/garyblankenship/wormhole/v3/providers/internal/stream"
-	providerTransform "github.com/garyblankenship/wormhole/v3/providers/internal/transform"
-	"github.com/garyblankenship/wormhole/v3/types"
+	providerstream "github.com/garyblankenship/wormhole/v4/providers/internal/stream"
+	providerTransform "github.com/garyblankenship/wormhole/v4/providers/internal/transform"
+	"github.com/garyblankenship/wormhole/v4/types"
 )
 
 // processStreamCandidate extracts chunks from a candidate response

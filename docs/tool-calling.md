@@ -21,7 +21,7 @@ Wormhole now supports **native tool calling** (also known as function calling), 
 ```go
 import (
     "context"
-    "github.com/garyblankenship/wormhole/v3"
+    "github.com/garyblankenship/wormhole/v4"
 )
 
 client := wormhole.New(wormhole.WithOpenAI("your-api-key"))
@@ -133,6 +133,12 @@ type ToolHandler func(ctx context.Context, arguments map[string]any) (result any
 
 - **ctx**: Context for cancellation and timeouts
 - **arguments**: Tool arguments as a map (keys match your schema)
+
+Provider-decoded numbers in untyped argument maps use `json.Number` to preserve
+large IDs and decimal precision. Call `Int64()` or `Float64()` and handle the
+conversion error. Caller-supplied argument maps retain their numeric types.
+`RegisterTypedTool` and `AgentAddTool` convert arguments to the declared Go
+fields automatically.
 - **result**: Any JSON-serializable value (maps, structs, primitives)
 - **err**: Error if execution failed (sent back to model as error message)
 
@@ -379,8 +385,12 @@ client.RegisterTool(
     func(ctx context.Context, args map[string]any) (any, error) {
         query := args["query"].(string)
         limit := 10
-        if l, ok := args["limit"].(float64); ok {
-            limit = int(l)
+        if l, ok := args["limit"].(json.Number); ok {
+            value, err := l.Int64()
+            if err != nil {
+                return nil, fmt.Errorf("invalid limit: %w", err)
+            }
+            limit = int(value)
         }
 
         // Query your database...
@@ -644,4 +654,4 @@ process. Process isolation is outside the provider-bridge scope.
 
 - [Main README](../README.md) - Full Wormhole documentation
 - [Examples](../examples/tool_calling/) - Complete working examples
-- [Package Reference](https://pkg.go.dev/github.com/garyblankenship/wormhole/v3) - Exported API
+- [Package Reference](https://pkg.go.dev/github.com/garyblankenship/wormhole/v4) - Exported API

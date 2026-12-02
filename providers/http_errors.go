@@ -10,7 +10,7 @@ import (
 	"strings"
 	"time"
 
-	"github.com/garyblankenship/wormhole/v3/types"
+	"github.com/garyblankenship/wormhole/v4/types"
 )
 
 func (w *HTTPClientWrapper) buildErrorResponse(statusCode int, status, url string, header http.Header, respBody []byte) error {

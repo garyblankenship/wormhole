@@ -1,8 +1,8 @@
 package wormhole
 
 import (
-	"github.com/garyblankenship/wormhole/v3/internal/structured"
-	"github.com/garyblankenship/wormhole/v3/types"
+	"github.com/garyblankenship/wormhole/v4/internal/structured"
+	"github.com/garyblankenship/wormhole/v4/types"
 )
 
 // ResponseMetadata describes a filtered upstream response snapshot.

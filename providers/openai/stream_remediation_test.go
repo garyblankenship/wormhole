@@ -6,8 +6,8 @@ import (
 	"testing"
 	"time"
 
-	"github.com/garyblankenship/wormhole/v3/internal/testutil"
-	"github.com/garyblankenship/wormhole/v3/types"
+	"github.com/garyblankenship/wormhole/v4/internal/testutil"
+	"github.com/garyblankenship/wormhole/v4/types"
 )
 
 // C4-02: interleaved fragments are consumed, never exposed; completes carry
@@ -17,7 +17,7 @@ func TestRemediationC402InterleavedToolFragments(t *testing.T) {
 	ctx, cancel := context.WithCancel(context.Background())
 	defer cancel()
 	input := make(chan types.StreamChunk)
-	output := (&Provider{}).accumulatingStream(ctx, input)
+	output := (&Provider{}).accumulatingStream(ctx, input, func() {})
 	receive := func() types.StreamChunk {
 		t.Helper()
 		select {
@@ -66,7 +66,7 @@ func TestRemediationC402InterleavedToolFragments(t *testing.T) {
 	if len(terminal.ToolCalls) != 2 {
 		t.Fatalf("terminal=%#v", terminal)
 	}
-	if terminal.ToolCalls[0].Index != 3 || terminal.ToolCalls[0].ID != "call_a" || terminal.ToolCalls[0].Arguments["a"] != float64(1) || terminal.ToolCalls[1].Index != 7 || terminal.ToolCalls[1].ID != "call_b" || terminal.ToolCalls[1].Arguments["b"] != float64(2) {
+	if terminal.ToolCalls[0].Index != 3 || terminal.ToolCalls[0].ID != "call_a" || terminal.ToolCalls[0].Arguments["a"] != json.Number("1") || terminal.ToolCalls[1].Index != 7 || terminal.ToolCalls[1].ID != "call_b" || terminal.ToolCalls[1].Arguments["b"] != json.Number("2") {
 		t.Fatalf("calls=%#v", terminal.ToolCalls)
 	}
 	input <- types.StreamChunk{FinishReason: &reason}
@@ -86,7 +86,7 @@ func TestRemediationC402InterleavedToolFragments(t *testing.T) {
 func TestRemediationC402AccumulatorCancelsBlockedReceive(t *testing.T) {
 	t.Parallel()
 	ctx, cancel := context.WithCancel(context.Background())
-	output := (&Provider{}).accumulatingStream(ctx, make(chan types.StreamChunk))
+	output := (&Provider{}).accumulatingStream(ctx, make(chan types.StreamChunk), func() {})
 	cancel()
 	select {
 	case _, ok := <-output:

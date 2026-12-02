@@ -8,8 +8,8 @@ import (
 
 	"github.com/stretchr/testify/require"
 
-	wormhole "github.com/garyblankenship/wormhole/v3"
-	"github.com/garyblankenship/wormhole/v3/discovery"
+	wormhole "github.com/garyblankenship/wormhole/v4"
+	"github.com/garyblankenship/wormhole/v4/discovery"
 )
 
 func TestExplicitLocalProviderGeneration(t *testing.T) {

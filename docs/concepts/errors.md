@@ -168,7 +168,7 @@ if errors.As(err, &validErr) {
 Use built-in type-checking helpers:
 
 ```go
-import "github.com/garyblankenship/wormhole/v3/types"
+import "github.com/garyblankenship/wormhole/v4/types"
 
 if types.IsAuthError(err) {
     // Handle authentication failures
@@ -196,7 +196,7 @@ if types.IsMiddlewareError(err) {
 Check for specific error instances:
 
 ```go
-import "github.com/garyblankenship/wormhole/v3/types"
+import "github.com/garyblankenship/wormhole/v4/types"
 
 if errors.Is(err, types.ErrInvalidAPIKey) {
     // Prompt for new API key
@@ -223,7 +223,7 @@ err := fmt.Errorf("operation failed: %w", originalErr)
 ### Wormhole Error Wrapping
 
 ```go
-import "github.com/garyblankenship/wormhole/v3/types"
+import "github.com/garyblankenship/wormhole/v4/types"
 
 // Create a classified WormholeError while preserving the cause
 err := types.WrapError(types.ErrorCodeAuth, "authentication failed", false, originalErr)
@@ -368,6 +368,17 @@ after partial stream output. HTTP retry backoff clamps its deterministic delay
 before applying jitter, then keeps the final delay positive and within the
 maximum.
 
+OpenAI Chat Completions and Anthropic streams accept up to 10 MiB of tool
+argument fragments across all calls in one stream. If the next fragment would
+exceed the budget, the SDK cancels the upstream request. Use
+`errors.Is(chunk.Error, types.ErrStreamToolArgumentsLimit)` to recognize the failure.
+
+A primary provider initialization error advances to the configured provider
+fallback when the caller context is live. In automatic tool execution, starting
+a handler commits the attempt. A later continuation failure returns to the
+caller so a fallback cannot repeat the action. When client idempotency is
+enabled, duplicates receive the recorded outcome while its entry is retained.
+
 Caller cancellation stops fallback before additional provider/model work.
 It also ends a wait for provider initialization. Concurrent requests share cold
 provider construction, so canceling one wait leaves construction available to
@@ -482,7 +493,7 @@ operation, unless the caller cancels.
 Get suggested retry delay from error:
 
 ```go
-import "github.com/garyblankenship/wormhole/v3/types"
+import "github.com/garyblankenship/wormhole/v4/types"
 
 // GetRetryAfter returns a suggested delay, or 0 when the error is not retryable.
 // It prefers a provider-supplied hint when present, then falls back to
@@ -537,7 +548,7 @@ provider config when one provider needs different behavior.
 Use predefined errors for common cases:
 
 ```go
-import "github.com/garyblankenship/wormhole/v3/types"
+import "github.com/garyblankenship/wormhole/v4/types"
 
 var (
     ErrInvalidAPIKey    = types.ErrInvalidAPIKey
@@ -554,7 +565,7 @@ var (
 Convert HTTP status codes to WormholeErrors:
 
 ```go
-import "github.com/garyblankenship/wormhole/v3/types"
+import "github.com/garyblankenship/wormhole/v4/types"
 
 statusCode := 429
 err := types.HTTPStatusToError(statusCode, responseBody)
@@ -564,7 +575,7 @@ err := types.HTTPStatusToError(statusCode, responseBody)
 ### Custom Error Creation
 
 ```go
-import "github.com/garyblankenship/wormhole/v3/types"
+import "github.com/garyblankenship/wormhole/v4/types"
 
 // Simple error
 err := types.NewWormholeError(

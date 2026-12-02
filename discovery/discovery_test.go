@@ -11,7 +11,7 @@ import (
 	"testing"
 	"time"
 
-	"github.com/garyblankenship/wormhole/v3/types"
+	"github.com/garyblankenship/wormhole/v4/types"
 )
 
 // MockFetcher implements ModelFetcher for testing

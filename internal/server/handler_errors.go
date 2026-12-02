@@ -6,8 +6,16 @@ import (
 	"strconv"
 	"time"
 
-	"github.com/garyblankenship/wormhole/v3/types"
+	"github.com/garyblankenship/wormhole/v4/types"
 )
+
+func (p *proxy) logModelError(message, requested string, err error) {
+	attrs := []any{"error", types.SafeErrorValue(err), "model", types.SafeLogString(requested)}
+	if target, ok := p.modelAliases[requested]; ok {
+		attrs = append(attrs, "provider", types.SafeLogString(target.provider), "resolved_model", types.SafeLogString(target.model))
+	}
+	p.logger.Error(message, attrs...)
+}
 
 func writeUpstreamError(w http.ResponseWriter, err error) {
 	status, errType, clientMsg := upstreamErrorStatus(err)

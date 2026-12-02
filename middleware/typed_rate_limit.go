@@ -3,7 +3,7 @@ package middleware
 import (
 	"context"
 
-	"github.com/garyblankenship/wormhole/v3/types"
+	"github.com/garyblankenship/wormhole/v4/types"
 )
 
 // TypedRateLimitMiddleware applies one cancellation-aware token bucket across

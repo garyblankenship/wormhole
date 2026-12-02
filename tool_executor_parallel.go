@@ -7,8 +7,8 @@ import (
 	"sync"
 	"sync/atomic"
 
-	"github.com/garyblankenship/wormhole/v3/providers"
-	"github.com/garyblankenship/wormhole/v3/types"
+	"github.com/garyblankenship/wormhole/v4/providers"
+	"github.com/garyblankenship/wormhole/v4/types"
 )
 
 // validateOutputSize checks if the tool output exceeds configured size limits

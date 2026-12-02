@@ -5,7 +5,7 @@ import (
 	"fmt"
 	"sync"
 
-	"github.com/garyblankenship/wormhole/v3/types"
+	"github.com/garyblankenship/wormhole/v4/types"
 )
 
 const streamAttemptsErrorMessage = "all stream attempts failed before emitting a chunk"
@@ -75,33 +75,44 @@ func (b *TextRequestBuilder) Stream(ctx context.Context) (<-chan types.StreamChu
 	}
 
 	provider, release, err := b.getProviderWithBaseURLContext(ctx)
-	if err != nil {
-		b.getWormhole().untrackRequest()
+	if err != nil && (len(b.providerFallbacks) == 0 || ctx.Err() != nil) {
+		wormhole.untrackRequest()
 		return nil, err
 	}
 
 	if err := ctx.Err(); err != nil {
-		release()
+		if release != nil {
+			release()
+		}
 		wormhole.untrackRequest()
 		return nil, err
 	}
 
 	stream := make(chan types.StreamChunk)
 	providerFallbacks := append([]TextRoute(nil), b.providerFallbacks...)
-	go b.streamWithFallback(ctx, provider, release, b.getProvider(), baseRequest, modelsToTry, providerFallbacks, primaryValidated, stream)
+	// Hand off the routing fields by value. The caller may reuse the builder
+	// as soon as Stream returns.
+	route := b.CommonBuilder
+	if err != nil {
+		// A failed provider factory applies to every model on that provider.
+		modelsToTry = modelsToTry[:1]
+	}
+	go route.streamWithFallback(ctx, provider, release, err, baseRequest, modelsToTry, providerFallbacks, primaryValidated, stream)
 	return stream, nil
 }
 
-func (b *TextRequestBuilder) streamWithFallback(ctx context.Context, provider types.Provider, release func(), primaryProviderName string, baseRequest *types.TextRequest, modelsToTry []string, providerFallbacks []TextRoute, primaryValidated bool, out chan<- types.StreamChunk) {
+func (b CommonBuilder) streamWithFallback(ctx context.Context, provider types.Provider, release func(), primaryErr error, baseRequest *types.TextRequest, modelsToTry []string, providerFallbacks []TextRoute, primaryValidated bool, out chan<- types.StreamChunk) {
 	defer close(out)
 	defer b.getWormhole().untrackRequest()
-	release = sync.OnceFunc(release)
-	defer release()
+	if release != nil {
+		release = sync.OnceFunc(release)
+		defer release()
+	}
 
 	wormhole := b.getWormhole()
 	routes := make([]TextRoute, 0, len(modelsToTry)+len(providerFallbacks))
 	for _, model := range modelsToTry {
-		routes = append(routes, TextRoute{Provider: primaryProviderName, Model: model})
+		routes = append(routes, TextRoute{Provider: b.provider, Model: model})
 	}
 	routes = append(routes, providerFallbacks...)
 
@@ -111,32 +122,22 @@ func (b *TextRequestBuilder) streamWithFallback(ctx context.Context, provider ty
 	for index, route := range routes {
 		primary := index < len(modelsToTry)
 		traceProvider := route.Provider
-		if primary {
+		if primary && primaryErr == nil {
 			traceProvider = provider.Name()
 		}
 		attempt := index + 1
-		if ctx.Err() != nil {
-			if lastStreamEvent.Attempt == 0 {
-				lastStreamEvent = StreamEvent{Provider: traceProvider, Model: route.Model, Attempt: attempt}
-			}
-			lastStreamEvent.Type = StreamError
-			lastStreamEvent.Error = ctx.Err()
-			wormhole.emitStreamEvent(ctx, lastStreamEvent)
-			return
-		}
-		if index == len(modelsToTry) {
+		if index == len(modelsToTry) && release != nil && ctx.Err() == nil {
 			// Keep the primary lease across model fallbacks, then relinquish it
 			// before acquiring any provider fallback.
 			release()
-			if ctx.Err() != nil {
-				if lastStreamEvent.Attempt == 0 {
-					lastStreamEvent = StreamEvent{Provider: traceProvider, Model: route.Model, Attempt: attempt}
-				}
-				lastStreamEvent.Type = StreamError
-				lastStreamEvent.Error = ctx.Err()
-				wormhole.emitStreamEvent(ctx, lastStreamEvent)
-				return
+		}
+		if err := ctx.Err(); err != nil {
+			if lastStreamEvent.Attempt == 0 {
+				lastStreamEvent = StreamEvent{Provider: traceProvider, Model: route.Model, Attempt: attempt}
 			}
+			lastStreamEvent.Type, lastStreamEvent.Error = StreamError, err
+			wormhole.emitStreamEvent(ctx, lastStreamEvent)
+			return
 		}
 		event := AttemptEvent{
 			Operation: "text.stream",
@@ -154,6 +155,9 @@ func (b *TextRequestBuilder) streamWithFallback(ctx context.Context, provider ty
 		result := func() streamAttemptResult {
 			if err := ctx.Err(); err != nil {
 				return streamAttemptResult{err: err}
+			}
+			if primary && primaryErr != nil {
+				return streamAttemptResult{err: primaryErr}
 			}
 			request := cloneTextRequest(baseRequest)
 			request.Model = route.Model
@@ -205,38 +209,39 @@ func (b *TextRequestBuilder) streamWithFallback(ctx context.Context, provider ty
 		if result.canFallback(ctx) {
 			continue
 		}
-		streamErr := result.err
-		if streamErr == nil {
-			streamErr = ctx.Err()
-		}
-		if streamErr != nil {
-			streamEvent.Type = StreamError
-			streamEvent.Error = streamErr
+		wormhole.emitStreamOutcome(ctx, streamEvent, result.err)
+		return
+	}
+
+	if release != nil {
+		release()
+	}
+
+	wormhole.finishFailedStream(ctx, out, lastStreamEvent, len(routes), lastErr, attemptErrors)
+}
+
+func (p *Wormhole) emitStreamOutcome(ctx context.Context, event StreamEvent, err error) {
+	if err == nil {
+		err = ctx.Err()
+	}
+	if err != nil {
+		event.Type, event.Error = StreamError, err
+	} else {
+		event.Type = StreamEnded
+	}
+	p.emitStreamEvent(ctx, event)
+}
+
+func (p *Wormhole) finishFailedStream(ctx context.Context, out chan<- types.StreamChunk, event StreamEvent, routeCount int, lastErr error, attemptErrors []error) {
+	err := ctx.Err()
+	if err == nil {
+		if routeCount == 1 && lastErr != nil {
+			err = lastErr
 		} else {
-			streamEvent.Type = StreamEnded
+			err = newStreamAttemptsError(attemptErrors)
 		}
-		wormhole.emitStreamEvent(ctx, streamEvent)
-		return
+		sendStreamChunk(ctx, out, types.StreamChunk{Error: err})
 	}
-
-	release()
-
-	if ctx.Err() != nil {
-		lastStreamEvent.Type = StreamError
-		lastStreamEvent.Error = ctx.Err()
-		wormhole.emitStreamEvent(ctx, lastStreamEvent)
-		return
-	}
-	if len(modelsToTry)+len(providerFallbacks) == 1 && lastErr != nil {
-		sendStreamChunk(ctx, out, types.StreamChunk{Error: lastErr})
-		lastStreamEvent.Type = StreamError
-		lastStreamEvent.Error = lastErr
-		wormhole.emitStreamEvent(ctx, lastStreamEvent)
-		return
-	}
-	aggregateErr := newStreamAttemptsError(attemptErrors)
-	sendStreamChunk(ctx, out, types.StreamChunk{Error: aggregateErr})
-	lastStreamEvent.Type = StreamError
-	lastStreamEvent.Error = aggregateErr
-	wormhole.emitStreamEvent(ctx, lastStreamEvent)
+	event.Type, event.Error = StreamError, err
+	p.emitStreamEvent(ctx, event)
 }

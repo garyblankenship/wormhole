@@ -6,8 +6,8 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/garyblankenship/wormhole/v3/discovery"
-	"github.com/garyblankenship/wormhole/v3/types"
+	"github.com/garyblankenship/wormhole/v4/discovery"
+	"github.com/garyblankenship/wormhole/v4/types"
 
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"

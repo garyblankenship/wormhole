@@ -3,7 +3,7 @@ package wormhole
 import (
 	"strings"
 
-	"github.com/garyblankenship/wormhole/v3/types"
+	"github.com/garyblankenship/wormhole/v4/types"
 )
 
 // Allocate a builder only for a second nonempty fragment. Keeping that builder

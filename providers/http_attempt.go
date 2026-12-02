@@ -6,7 +6,7 @@ import (
 	"net/http"
 	"time"
 
-	"github.com/garyblankenship/wormhole/v3/types"
+	"github.com/garyblankenship/wormhole/v4/types"
 )
 
 // observeHTTPAttempt surrounds exactly one underlying Do. Completion is emitted

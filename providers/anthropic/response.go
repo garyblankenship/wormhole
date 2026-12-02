@@ -4,8 +4,8 @@ import (
 	"encoding/json"
 	"time"
 
-	providerTransform "github.com/garyblankenship/wormhole/v3/providers/internal/transform"
-	"github.com/garyblankenship/wormhole/v3/types"
+	providerTransform "github.com/garyblankenship/wormhole/v4/providers/internal/transform"
+	"github.com/garyblankenship/wormhole/v4/types"
 )
 
 // transformTextResponse converts Anthropic response to internal format

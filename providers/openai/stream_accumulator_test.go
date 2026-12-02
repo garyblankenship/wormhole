@@ -10,8 +10,8 @@ import (
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 
-	"github.com/garyblankenship/wormhole/v3/internal/testutil"
-	"github.com/garyblankenship/wormhole/v3/types"
+	"github.com/garyblankenship/wormhole/v4/internal/testutil"
+	"github.com/garyblankenship/wormhole/v4/types"
 )
 
 func TestOpenAIStreamToolCallAccumulation(t *testing.T) {
@@ -179,8 +179,8 @@ func TestOpenAIStreamParallelToolCallsUseWireIndex(t *testing.T) {
 	require.Len(t, merged.ToolCalls, 2)
 	assert.Equal(t, "call_a", merged.ToolCalls[0].ID)
 	assert.Equal(t, "first", merged.ToolCalls[0].Name)
-	assert.Equal(t, float64(1), merged.ToolCalls[0].Arguments["x"])
+	assert.Equal(t, json.Number("1"), merged.ToolCalls[0].Arguments["x"])
 	assert.Equal(t, "call_b", merged.ToolCalls[1].ID)
 	assert.Equal(t, "second", merged.ToolCalls[1].Name)
-	assert.Equal(t, float64(2), merged.ToolCalls[1].Arguments["y"])
+	assert.Equal(t, json.Number("2"), merged.ToolCalls[1].Arguments["y"])
 }

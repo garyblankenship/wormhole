@@ -203,6 +203,11 @@ client := wormhole.New(
 `MaxRetries` counts retries **after** the initial request, so `2` permits up to
 three attempts and an explicit `0` disables retries. Nil pointers inherit
 configured defaults. Caller cancellation can stop the sequence earlier.
+With an inherited retry budget, generation POSTs stop on a transport error
+because the upstream may already have processed the request. Explicitly setting
+`MaxRetries`, `WithDefaultRetries`, or a valid `WORMHOLE_MAX_RETRIES` value opts
+into replay after transport errors and can repeat a generation. Retryable HTTP
+responses continue to use the configured retry budget and key rotation.
 `RetryMaxDelay` caps each transport backoff wait, including provider
 `Retry-After` hints; it does not rewrite the hint retained on the final error.
 See [exhausted retries and recovery](errors.md#exhausted-http-retries-and-recovery)
@@ -396,7 +401,7 @@ client := wormhole.New(
 Add type-safe middleware to the execution chain:
 
 ```go
-import "github.com/garyblankenship/wormhole/v3/middleware"
+import "github.com/garyblankenship/wormhole/v4/middleware"
 
 client := wormhole.New(
     wormhole.WithOpenAI(apiKey),
@@ -414,7 +419,7 @@ client := wormhole.New(
 Configure dynamic model discovery:
 
 ```go
-import "github.com/garyblankenship/wormhole/v3/discovery"
+import "github.com/garyblankenship/wormhole/v4/discovery"
 
 client := wormhole.New(
     wormhole.WithOpenAI(apiKey),

@@ -4,7 +4,7 @@ import (
 	"context"
 	"errors"
 
-	wormhole "github.com/garyblankenship/wormhole/v3"
+	wormhole "github.com/garyblankenship/wormhole/v4"
 )
 
 func batchExample(ctx context.Context, j *journey) error {

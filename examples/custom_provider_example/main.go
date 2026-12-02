@@ -7,8 +7,8 @@ import (
 	"net/http"
 	"time"
 
-	"github.com/garyblankenship/wormhole/v3"
-	"github.com/garyblankenship/wormhole/v3/types"
+	"github.com/garyblankenship/wormhole/v4"
+	"github.com/garyblankenship/wormhole/v4/types"
 )
 
 // ExampleProvider demonstrates implementing a custom provider

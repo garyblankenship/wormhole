@@ -3,7 +3,7 @@ package gemini
 import (
 	"testing"
 
-	"github.com/garyblankenship/wormhole/v3/types"
+	"github.com/garyblankenship/wormhole/v4/types"
 )
 
 // A *types.ObjectSchema must convert with full fidelity (properties + required),

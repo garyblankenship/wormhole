@@ -4,10 +4,10 @@ import (
 	"context"
 	"net/http"
 
-	"github.com/garyblankenship/wormhole/v3/providers"
+	"github.com/garyblankenship/wormhole/v4/providers"
 
-	providerstream "github.com/garyblankenship/wormhole/v3/providers/internal/stream"
-	"github.com/garyblankenship/wormhole/v3/types"
+	providerstream "github.com/garyblankenship/wormhole/v4/providers/internal/stream"
+	"github.com/garyblankenship/wormhole/v4/types"
 )
 
 const (

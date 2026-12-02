@@ -7,8 +7,8 @@ import (
 	"sync/atomic"
 	"time"
 
-	"github.com/garyblankenship/wormhole/v3/internal/schemavalidation"
-	"github.com/garyblankenship/wormhole/v3/types"
+	"github.com/garyblankenship/wormhole/v4/internal/schemavalidation"
+	"github.com/garyblankenship/wormhole/v4/types"
 )
 
 func callToolHandler(
@@ -17,6 +17,7 @@ func callToolHandler(
 	args map[string]any,
 	state *atomic.Uint32,
 	everStarted *atomic.Bool,
+	toolEffects *atomic.Bool,
 ) (res any, rerr error) {
 	if err := ctx.Err(); err != nil {
 		return nil, err
@@ -30,6 +31,9 @@ func callToolHandler(
 		return nil, context.Canceled
 	}
 	everStarted.Store(true)
+	if toolEffects != nil {
+		toolEffects.Store(true)
+	}
 	defer state.CompareAndSwap(toolHandlerStarted, toolHandlerPending)
 	defer func() {
 		if recovered := recover(); recovered != nil {

@@ -1,7 +1,7 @@
 package wormhole
 
 import (
-	"github.com/garyblankenship/wormhole/v3/types"
+	"github.com/garyblankenship/wormhole/v4/types"
 )
 
 // textIdempotencyRequest wraps a TextRequest with fallback routes for
@@ -11,6 +11,9 @@ type textIdempotencyRequest struct {
 	Request           *types.TextRequest `json:"request"`
 	FallbackModels    []string           `json:"fallback_models,omitempty"`
 	ProviderFallbacks []TextRoute        `json:"provider_fallbacks,omitempty"`
+	AutoExecuteTools  bool               `json:"auto_execute_tools"`
+	MaxToolIterations int                `json:"max_tool_iterations,omitempty"`
+	ToolRevisions     map[string]uint64  `json:"tool_revisions,omitempty"`
 }
 
 func (r textIdempotencyRequest) GetProviderOptions() map[string]any {

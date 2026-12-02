@@ -11,9 +11,9 @@ import (
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 
-	wormhole "github.com/garyblankenship/wormhole/v3"
-	"github.com/garyblankenship/wormhole/v3/types"
-	wmtest "github.com/garyblankenship/wormhole/v3/wormholetest"
+	wormhole "github.com/garyblankenship/wormhole/v4"
+	"github.com/garyblankenship/wormhole/v4/types"
+	wmtest "github.com/garyblankenship/wormhole/v4/wormholetest"
 )
 
 func TestProxyRouteAllowlist(t *testing.T) {

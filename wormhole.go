@@ -7,9 +7,9 @@ import (
 	"sync/atomic"
 	"time"
 
-	"github.com/garyblankenship/wormhole/v3/discovery"
-	"github.com/garyblankenship/wormhole/v3/middleware"
-	"github.com/garyblankenship/wormhole/v3/types"
+	"github.com/garyblankenship/wormhole/v4/discovery"
+	"github.com/garyblankenship/wormhole/v4/middleware"
+	"github.com/garyblankenship/wormhole/v4/types"
 )
 
 // Wormhole is the main client for interacting with LLM providers

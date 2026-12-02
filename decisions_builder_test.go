@@ -11,7 +11,7 @@ import (
 	"testing"
 	"time"
 
-	"github.com/garyblankenship/wormhole/v3/types"
+	"github.com/garyblankenship/wormhole/v4/types"
 )
 
 const decisionsFixture = `{"id":"decision-1","model":"typesafe/jev-1.13","answers":{"accept":{"type":"noul","noul":0},"route":{"type":"choice","choice":"review","probabilities":{"review":0.8,"allow":0.2},"confidence":0.8},"quality":{"type":"score","score":0.25,"probabilities":{"0":0.75,"1":0.25},"confidence":0.75,"legend":{"0":"low","1":"high"}}},"usage":{"input_tokens":7,"output_tokens":3,"cost":0},"future_field":true}`

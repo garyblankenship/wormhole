@@ -5,8 +5,8 @@ import (
 	"fmt"
 	"log"
 
-	"github.com/garyblankenship/wormhole/v3/providers/ollama"
-	"github.com/garyblankenship/wormhole/v3/types"
+	"github.com/garyblankenship/wormhole/v4/providers/ollama"
+	"github.com/garyblankenship/wormhole/v4/types"
 )
 
 func main() {

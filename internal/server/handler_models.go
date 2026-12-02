@@ -5,7 +5,9 @@ import (
 	"errors"
 	"fmt"
 	"io"
+	"maps"
 	"net/http"
+	"slices"
 	"time"
 )
 
@@ -42,6 +44,11 @@ func (p *proxy) handleListModels(w http.ResponseWriter, r *http.Request) {
 		}
 	}
 
+	for _, name := range slices.Sorted(maps.Keys(p.modelAliases)) {
+		entries = append(entries, ModelEntry{
+			ID: name, Object: "model", Created: ts, OwnedBy: p.modelAliases[name].provider,
+		})
+	}
 	if entries == nil {
 		entries = []ModelEntry{}
 	}

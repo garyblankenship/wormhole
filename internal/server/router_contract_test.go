@@ -10,9 +10,9 @@ import (
 
 	"github.com/stretchr/testify/require"
 
-	wormhole "github.com/garyblankenship/wormhole/v3"
-	"github.com/garyblankenship/wormhole/v3/types"
-	wmtest "github.com/garyblankenship/wormhole/v3/wormholetest"
+	wormhole "github.com/garyblankenship/wormhole/v4"
+	"github.com/garyblankenship/wormhole/v4/types"
+	wmtest "github.com/garyblankenship/wormhole/v4/wormholetest"
 )
 
 type routeCaptureProvider struct {
@@ -49,6 +49,8 @@ func TestProxyModelRoutingAcrossEndpoints(t *testing.T) {
 		{"explicit default", "openrouter", "anthropic/example", "anthropic/example"},
 		{"one prefix only", "openrouter", "openrouter/openrouter/example", "openrouter/example"},
 		{"plain model", "openrouter", "example", "example"},
+		{"alias selects configured nondefault provider", "other", "support-chat", "org/model"},
+		{"explicit path bypasses same-named alias", "openrouter", "openrouter/support-chat", "support-chat"},
 	} {
 		for _, endpoint := range []struct {
 			name, path string
@@ -68,6 +70,7 @@ func TestProxyModelRoutingAcrossEndpoints(t *testing.T) {
 					WithTextResponse(types.TextResponse{Text: "ok", FinishReason: stop})}
 				p := New(Config{
 					DefaultProvider: routing.defaultProvider,
+					ModelAliases:    []string{"support-chat=openrouter/org/model"},
 					WormholeOpts: []wormhole.Option{
 						wormhole.WithCustomProvider("openrouter", func(types.ProviderConfig) (types.Provider, error) { return provider, nil }),
 						wormhole.WithProviderConfig("openrouter", types.ProviderConfig{}),
@@ -81,6 +84,9 @@ func TestProxyModelRoutingAcrossEndpoints(t *testing.T) {
 				rec := performRequest(p, http.MethodPost, endpoint.path, string(body))
 				require.Equal(t, http.StatusOK, rec.Code, rec.Body.String())
 				require.Equal(t, routing.want, provider.model)
+				if routing.model == "support-chat" {
+					require.Contains(t, rec.Body.String(), `"model":"org/model"`)
+				}
 			})
 		}
 	}

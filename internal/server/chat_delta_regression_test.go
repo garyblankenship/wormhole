@@ -7,7 +7,7 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/garyblankenship/wormhole/v3/types"
+	"github.com/garyblankenship/wormhole/v4/types"
 )
 
 func chatWireDeltas(t *testing.T, body string) []map[string]json.RawMessage {

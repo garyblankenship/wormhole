@@ -6,10 +6,11 @@ import (
 	"crypto/sha256"
 	"encoding/hex"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"time"
 
-	"github.com/garyblankenship/wormhole/v3/types"
+	"github.com/garyblankenship/wormhole/v4/types"
 )
 
 const (
@@ -79,7 +80,11 @@ func executeTrackedRequest[T any](ctx context.Context, p *Wormhole, operation st
 
 		defer p.settleIdempotencyPanic(entry, ttl)
 		result, err := fn(ctx)
-		if ctx.Err() != nil {
+		var continuation *toolContinuationError
+		// Success and post-tool errors both establish that a duplicate must
+		// consume this outcome, even if the owner's context just expired.
+		handlerStarted := errors.As(err, &continuation)
+		if err != nil && !handlerStarted && ctx.Err() != nil {
 			p.abandonIdempotencyEntry(cacheKey, entry)
 			return result, err
 		}
@@ -89,6 +94,8 @@ func executeTrackedRequest[T any](ctx context.Context, p *Wormhole, operation st
 			if payload, marshalErr := json.Marshal(result); marshalErr == nil {
 				entry.payload = payload
 			}
+		}
+		if err == nil || handlerStarted {
 			p.completeIdempotencyEntry(entry, time.Now(), ttl)
 		} else {
 			p.removeIdempotencyEntry(cacheKey, entry)

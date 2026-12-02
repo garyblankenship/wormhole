@@ -6,7 +6,7 @@ import (
 	"sync"
 	"sync/atomic"
 
-	"github.com/garyblankenship/wormhole/v3/types"
+	"github.com/garyblankenship/wormhole/v4/types"
 )
 
 // ToolExecutor handles the execution of tools and orchestration of multi-turn conversations
@@ -21,6 +21,7 @@ type ToolExecutor struct {
 	configErr       error
 	admission       *toolAdmissionBudget
 	ownsAdmission   bool
+	toolEffects     *atomic.Bool
 }
 
 const (
@@ -113,6 +114,9 @@ func (e *ToolExecutor) executeWithEncoding(ctx context.Context, toolCall types.T
 	var everStarted atomic.Bool
 	defer func() {
 		entered := everStarted.Load() || handlerState.Load() == toolHandlerStarted
+		if entered && e.toolEffects != nil {
+			e.toolEffects.Store(true)
+		}
 		reservation.settle(entered, returned.Error == "")
 	}()
 
@@ -172,7 +176,7 @@ func (e *ToolExecutor) executeWithEncoding(ctx context.Context, toolCall types.T
 	var result any
 	var err error
 	callHandler := func(ctx context.Context) (res any, rerr error) {
-		return callToolHandler(ctx, definition, args, &handlerState, &everStarted)
+		return callToolHandler(ctx, definition, args, &handlerState, &everStarted, e.toolEffects)
 	}
 
 	execute := func() (any, error) {

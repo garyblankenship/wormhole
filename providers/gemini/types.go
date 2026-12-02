@@ -1,5 +1,10 @@
 package gemini
 
+import (
+	"bytes"
+	"encoding/json"
+)
+
 // Gemini API response types
 type geminiTextResponse struct {
 	Candidates     []candidate     `json:"candidates"`
@@ -39,6 +44,13 @@ type inlineData struct {
 type functionCall struct {
 	Name string         `json:"name"`
 	Args map[string]any `json:"args"`
+}
+
+func (call *functionCall) UnmarshalJSON(data []byte) error {
+	type plain functionCall
+	decoder := json.NewDecoder(bytes.NewReader(data))
+	decoder.UseNumber()
+	return decoder.Decode((*plain)(call))
 }
 
 type functionResponse struct {

@@ -8,7 +8,7 @@ import (
 	"sync"
 	"time"
 
-	"github.com/garyblankenship/wormhole/v3"
+	"github.com/garyblankenship/wormhole/v4"
 )
 
 // EmbeddingJob represents a batch embedding job

@@ -2,6 +2,7 @@ package openai
 
 import (
 	"context"
+	"encoding/json"
 	"io"
 	"net/http"
 	"testing"
@@ -10,7 +11,7 @@ import (
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 
-	"github.com/garyblankenship/wormhole/v3/types"
+	"github.com/garyblankenship/wormhole/v4/types"
 )
 
 func collectToolContractStream(t *testing.T, events []string) []types.TextChunk {
@@ -80,10 +81,10 @@ func TestOpenAIStreamToolCallsEmittedOnce(t *testing.T) {
 			require.Len(t, calls, 2)
 			assert.Equal(t, "call_a", calls[0].ID)
 			assert.Equal(t, "first", calls[0].Name)
-			assert.Equal(t, map[string]any{"x": float64(1)}, calls[0].Arguments)
+			assert.Equal(t, map[string]any{"x": json.Number("1")}, calls[0].Arguments)
 			assert.Equal(t, "call_b", calls[1].ID)
 			assert.Equal(t, "second", calls[1].Name)
-			assert.Equal(t, map[string]any{"y": float64(2)}, calls[1].Arguments)
+			assert.Equal(t, map[string]any{"y": json.Number("2")}, calls[1].Arguments)
 		})
 	}
 }

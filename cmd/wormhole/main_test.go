@@ -20,7 +20,7 @@ import (
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 
-	"github.com/garyblankenship/wormhole/v3/internal/server"
+	"github.com/garyblankenship/wormhole/v4/internal/server"
 )
 
 func TestRunTopLevelCommands(t *testing.T) {
@@ -77,6 +77,19 @@ func TestRunServeFlagParsing(t *testing.T) {
 			assert.Contains(t, stderr.String(), tt.wantStderr)
 		})
 	}
+}
+
+func TestServeCollectsRepeatedModelAliases(t *testing.T) {
+	var stdout, stderr bytes.Buffer
+	getenv := func(key string) string {
+		if key == "VLLM_BASE_URL" {
+			return "http://127.0.0.1:1"
+		}
+		return ""
+	}
+	code := run([]string{"serve", "--addr", "invalid-address", "--model-alias", "chat=vllm/a", "--model-alias", "chat=vllm/b"}, &stdout, &stderr, getenv)
+	require.Equal(t, 1, code)
+	require.Contains(t, stdout.String(), "duplicate model alias")
 }
 
 func TestProxyGracefulShutdownWaitsForWormholeShutdown(t *testing.T) {

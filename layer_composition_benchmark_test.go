@@ -7,9 +7,9 @@ import (
 	"testing"
 	"time"
 
-	"github.com/garyblankenship/wormhole/v3/middleware"
-	"github.com/garyblankenship/wormhole/v3/types"
-	testing_pkg "github.com/garyblankenship/wormhole/v3/wormholetest"
+	"github.com/garyblankenship/wormhole/v4/middleware"
+	"github.com/garyblankenship/wormhole/v4/types"
+	testing_pkg "github.com/garyblankenship/wormhole/v4/wormholetest"
 )
 
 // These benchmarks isolate the per-call cost of the two optional layers that

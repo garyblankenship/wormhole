@@ -1,9 +1,10 @@
 package schemavalidation
 
 import (
+	"encoding/json"
 	"fmt"
 
-	"github.com/garyblankenship/wormhole/v3/types"
+	"github.com/garyblankenship/wormhole/v4/types"
 )
 
 const (
@@ -237,6 +238,11 @@ func getString(m map[string]any, key string) string {
 func getIntPtr(m map[string]any, key string) *int {
 	if val, ok := m[key]; ok {
 		switch v := val.(type) {
+		case json.Number:
+			if parsed, err := v.Int64(); err == nil {
+				intVal := int(parsed)
+				return &intVal
+			}
 		case float64:
 			intVal := int(v)
 			return &intVal
@@ -256,6 +262,10 @@ func getIntPtr(m map[string]any, key string) *int {
 func getFloat64Ptr(m map[string]any, key string) *float64 {
 	if val, ok := m[key]; ok {
 		switch v := val.(type) {
+		case json.Number:
+			if parsed, err := v.Float64(); err == nil {
+				return &parsed
+			}
 		case float64:
 			return &v
 		case float32:

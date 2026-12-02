@@ -13,8 +13,8 @@ import (
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 
-	"github.com/garyblankenship/wormhole/v3/providers/gemini"
-	"github.com/garyblankenship/wormhole/v3/types"
+	"github.com/garyblankenship/wormhole/v4/providers/gemini"
+	"github.com/garyblankenship/wormhole/v4/types"
 )
 
 // verifyGeminiRequestFormat validates the captured request against the expected format

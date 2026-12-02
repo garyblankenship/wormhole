@@ -8,7 +8,7 @@ import (
 	"sort"
 	"strings"
 
-	"github.com/garyblankenship/wormhole/v3/types"
+	"github.com/garyblankenship/wormhole/v4/types"
 )
 
 // configuredFetcherConfig is the discovery subset of ProviderConfig. It keeps

@@ -5,7 +5,7 @@ import (
 	"context"
 	"net/http"
 
-	"github.com/garyblankenship/wormhole/v3/types"
+	"github.com/garyblankenship/wormhole/v4/types"
 )
 
 type injectedRoundTripper struct{ client HTTPClient }

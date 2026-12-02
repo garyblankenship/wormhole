@@ -63,7 +63,7 @@ release:
   footer: |
     ## Installation
     ```bash
-    go get github.com/garyblankenship/wormhole/v3@{{ .Tag }}
+    go get github.com/garyblankenship/wormhole/v4@{{ .Tag }}
     ```
     
     ## Quick Start
@@ -80,7 +80,7 @@ release:
     ```
     
     ## Resources
-    - [Documentation](https://pkg.go.dev/github.com/garyblankenship/wormhole/v3@{{ .Tag }})
+    - [Documentation](https://pkg.go.dev/github.com/garyblankenship/wormhole/v4@{{ .Tag }})
     - [Examples](https://github.com/garyblankenship/wormhole/tree/{{ .Tag }}/examples)
     - [Changelog](https://github.com/garyblankenship/wormhole/blob/{{ .Tag }}/CHANGELOG.md)
 

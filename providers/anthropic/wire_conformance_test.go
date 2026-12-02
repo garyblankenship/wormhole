@@ -12,8 +12,8 @@ import (
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 
-	providerstream "github.com/garyblankenship/wormhole/v3/providers/internal/stream"
-	"github.com/garyblankenship/wormhole/v3/types"
+	providerstream "github.com/garyblankenship/wormhole/v4/providers/internal/stream"
+	"github.com/garyblankenship/wormhole/v4/types"
 )
 
 func TestAnthropicStreamWireConformance(t *testing.T) {
@@ -25,7 +25,7 @@ func TestAnthropicStreamWireConformance(t *testing.T) {
 	p := &Provider{}
 	ctx := context.Background()
 	in := providerstream.ProcessSSE(ctx, io.NopCloser(strings.NewReader(string(data))), p.parseStreamChunk, 100)
-	out := p.accumulatingStream(ctx, in)
+	out := p.accumulatingStream(ctx, in, func() {})
 
 	chunks := []types.StreamChunk{}
 	for chunk := range out {

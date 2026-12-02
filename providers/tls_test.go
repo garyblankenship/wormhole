@@ -7,8 +7,8 @@ import (
 	"testing"
 	"time"
 
-	"github.com/garyblankenship/wormhole/v3/config"
-	"github.com/garyblankenship/wormhole/v3/types"
+	"github.com/garyblankenship/wormhole/v4/config"
+	"github.com/garyblankenship/wormhole/v4/types"
 )
 
 func TestNewSecureHTTPClient(t *testing.T) {

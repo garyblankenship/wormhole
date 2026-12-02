@@ -8,7 +8,7 @@ import (
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 
-	"github.com/garyblankenship/wormhole/v3/types"
+	"github.com/garyblankenship/wormhole/v4/types"
 )
 
 // accumulatingStream guards its forward-send with the context: once ctx is
@@ -29,7 +29,7 @@ func TestAccumulatingStreamHonorsCanceledContext(t *testing.T) {
 
 		cancel() // canceled before the goroutine reaches the send guard
 
-		out := (&Provider{}).accumulatingStream(ctx, in)
+		out := (&Provider{}).accumulatingStream(ctx, in, func() {})
 
 		// A receiver is ready and waiting on out. Without the pre-check guard,
 		// select could still hand the chunk to it; the guard must make ctx win.

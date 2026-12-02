@@ -10,7 +10,7 @@ import (
 	"testing"
 	"time"
 
-	"github.com/garyblankenship/wormhole/v3/types"
+	"github.com/garyblankenship/wormhole/v4/types"
 )
 
 func TestRemediationC4I01DeterministicRetryJitter(t *testing.T) {

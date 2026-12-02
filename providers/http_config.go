@@ -13,7 +13,7 @@ import (
 	"strings"
 	"time"
 
-	"github.com/garyblankenship/wormhole/v3/config"
+	"github.com/garyblankenship/wormhole/v4/config"
 )
 
 // HTTPTransportConfig holds configuration for HTTP transport settings.

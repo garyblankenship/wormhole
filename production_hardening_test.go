@@ -10,7 +10,7 @@ import (
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 
-	"github.com/garyblankenship/wormhole/v3"
+	"github.com/garyblankenship/wormhole/v4"
 )
 
 type errorCloser struct {

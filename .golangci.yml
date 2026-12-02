@@ -13,7 +13,7 @@ formatters:
   settings:
     goimports:
       local-prefixes:
-        - github.com/garyblankenship/wormhole/v3
+        - github.com/garyblankenship/wormhole/v4
 
 linters:
   enable:

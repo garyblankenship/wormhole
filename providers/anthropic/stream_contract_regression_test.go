@@ -11,8 +11,8 @@ import (
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 
-	"github.com/garyblankenship/wormhole/v3/providers/anthropic"
-	"github.com/garyblankenship/wormhole/v3/types"
+	"github.com/garyblankenship/wormhole/v4/providers/anthropic"
+	"github.com/garyblankenship/wormhole/v4/types"
 )
 
 func TestAnthropicStreamMalformedToolArgumentsRemainNonExecutable(t *testing.T) {

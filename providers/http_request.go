@@ -10,7 +10,7 @@ import (
 	"net/http"
 	"time"
 
-	"github.com/garyblankenship/wormhole/v3/types"
+	"github.com/garyblankenship/wormhole/v4/types"
 )
 
 // StreamRequest applies the configured HTTP timeout to the full stream lifetime,

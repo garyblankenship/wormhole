@@ -12,7 +12,7 @@ import (
 	"runtime/pprof"
 	"strings"
 
-	wormhole "github.com/garyblankenship/wormhole/v3"
+	wormhole "github.com/garyblankenship/wormhole/v4"
 )
 
 // Environment examples run in a child so tests and the user's process retain

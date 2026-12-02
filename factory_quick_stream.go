@@ -3,7 +3,7 @@ package wormhole
 import (
 	"context"
 
-	"github.com/garyblankenship/wormhole/v3/types"
+	"github.com/garyblankenship/wormhole/v4/types"
 )
 
 func quickStreamWithClient(ctx context.Context, client *Wormhole, model, prompt string) (<-chan types.TextChunk, error) {

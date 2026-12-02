@@ -9,7 +9,7 @@ import (
 	"testing/synctest"
 	"time"
 
-	"github.com/garyblankenship/wormhole/v3/types"
+	"github.com/garyblankenship/wormhole/v4/types"
 )
 
 func remediationToolExecutor(t *testing.T, config ToolSafetyConfig, handlers map[string]types.ToolHandler) *ToolExecutor {

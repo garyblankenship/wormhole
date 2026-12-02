@@ -7,8 +7,8 @@ import (
 	"strings"
 	"time"
 
-	wormhole "github.com/garyblankenship/wormhole/v3"
-	"github.com/garyblankenship/wormhole/v3/types"
+	wormhole "github.com/garyblankenship/wormhole/v4"
+	"github.com/garyblankenship/wormhole/v4/types"
 )
 
 const maxProxyRequestBodyBytes = 20 << 20
@@ -118,7 +118,7 @@ func (p *proxy) handleChatCompletions(w http.ResponseWriter, r *http.Request) {
 
 	resp, err := builder.Generate(r.Context())
 	if err != nil {
-		p.logger.Error("text generation failed", "error", types.SafeErrorValue(err), "model", types.SafeLogString(req.Model))
+		p.logModelError("text generation failed", req.Model, err)
 		writeUpstreamError(w, err)
 		return
 	}

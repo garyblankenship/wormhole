@@ -4,8 +4,8 @@ import (
 	"context"
 	"fmt"
 
-	"github.com/garyblankenship/wormhole/v3"
-	"github.com/garyblankenship/wormhole/v3/types"
+	"github.com/garyblankenship/wormhole/v4"
+	"github.com/garyblankenship/wormhole/v4/types"
 )
 
 // Demo showing the improvements based on user feedback

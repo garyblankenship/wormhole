@@ -6,12 +6,12 @@ import (
 	"net/http/httptest"
 	"testing"
 
-	wmtest "github.com/garyblankenship/wormhole/v3/wormholetest"
+	wmtest "github.com/garyblankenship/wormhole/v4/wormholetest"
 
 	"github.com/stretchr/testify/require"
 
-	wormhole "github.com/garyblankenship/wormhole/v3"
-	"github.com/garyblankenship/wormhole/v3/types"
+	wormhole "github.com/garyblankenship/wormhole/v4"
+	"github.com/garyblankenship/wormhole/v4/types"
 )
 
 func TestV330ProxyExtensionValidation(t *testing.T) {

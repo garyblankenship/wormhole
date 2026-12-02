@@ -1,6 +1,9 @@
 package anthropic
 
-import "encoding/json"
+import (
+	"bytes"
+	"encoding/json"
+)
 
 // Anthropic API types
 
@@ -26,6 +29,12 @@ type contentPart struct {
 }
 
 type toolInput map[string]any
+
+func (input *toolInput) UnmarshalJSON(data []byte) error {
+	decoder := json.NewDecoder(bytes.NewReader(data))
+	decoder.UseNumber()
+	return decoder.Decode((*map[string]any)(input))
+}
 
 type messageUsage struct {
 	InputTokens              int            `json:"input_tokens"`

@@ -108,17 +108,20 @@ func TestMemoryCacheCleanupExpirationIndex(t *testing.T) {
 	assertMemoryCacheIndex(t, cache)
 }
 
-func TestMemoryCacheEmptyKeyRetainsSentinelEvictionBehavior(t *testing.T) {
+func TestMemoryCacheEmptyKeyHonorsCapacity(t *testing.T) {
 	t.Parallel()
 	cache := NewMemoryCache(1)
 	t.Cleanup(func() { _ = cache.Close() })
 	cache.Set("", "empty", time.Hour)
 	cache.Set("next", "next", 2*time.Hour)
-	if got, ok := cache.Get(""); !ok || got != "empty" {
-		t.Fatalf("empty key evicted: %v, %t", got, ok)
+	if _, ok := cache.Get(""); ok {
+		t.Fatal("earliest expiration empty key retained at capacity")
 	}
 	if _, ok := cache.Get("next"); !ok {
-		t.Fatal("new key absent after empty-key sentinel scan")
+		t.Fatal("new key absent after eviction")
+	}
+	if len(cache.entries) != 1 {
+		t.Fatalf("entries = %d, want 1", len(cache.entries))
 	}
 	assertMemoryCacheIndex(t, cache)
 }

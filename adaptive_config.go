@@ -3,7 +3,7 @@ package wormhole
 import (
 	"time"
 
-	"github.com/garyblankenship/wormhole/v3/middleware"
+	"github.com/garyblankenship/wormhole/v4/middleware"
 )
 
 // EnhancedAdaptiveConfig extends AdaptiveConfig with provider awareness

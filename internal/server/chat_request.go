@@ -6,7 +6,7 @@ import (
 	"fmt"
 	"strings"
 
-	"github.com/garyblankenship/wormhole/v3/types"
+	"github.com/garyblankenship/wormhole/v4/types"
 )
 
 // ChatCompletionRequest is the OpenAI-compatible chat completion request.

@@ -1,5 +1,19 @@
 # Changelog
 
+## v4.0.0 (2026-12-02)
+
+### Breaking changes
+- The Go module and imports move to `github.com/garyblankenship/wormhole/v4`. See the [v4 migration guide](docs/v4-migration.md).
+- Provider-decoded numbers in untyped tool arguments use `json.Number` instead of `float64`. Use `Int64()` or `Float64()` and handle conversion errors, or use typed tools.
+
+### Features and fixes
+- Configure stable proxy model names with repeatable `--model-alias NAME=PROVIDER/MODEL` flags. Aliases appear in `/v1/models` even if their provider catalog is unavailable.
+- Reject missing, duplicate, and out-of-range embedding results before caching them. The proxy returns HTTP 502 for malformed upstream results.
+- Bound proxy SSE writes and flushes. Cancel OpenAI Chat Completions and Anthropic streams when cumulative tool arguments exceed 10 MiB.
+- Fall back after primary provider initialization failures. Once an automatic tool handler starts, do not replay the attempt on a fallback. Snapshot the offered tools and their handlers for the run.
+- Stop non-idempotent HTTP requests on transport failure by default; an explicit retry budget opts back into transport replay. Retryable HTTP responses still use the configured budget.
+- Enforce memory-cache capacity even when an entry has an empty key.
+
 ## v3.7.1 (2026-11-19)
 
 ### Fixes

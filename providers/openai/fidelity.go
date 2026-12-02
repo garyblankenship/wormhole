@@ -4,8 +4,8 @@ import (
 	"context"
 	"fmt"
 
-	"github.com/garyblankenship/wormhole/v3/providers"
-	"github.com/garyblankenship/wormhole/v3/types"
+	"github.com/garyblankenship/wormhole/v4/providers"
+	"github.com/garyblankenship/wormhole/v4/types"
 )
 
 func (p *Provider) validateV330Request(request types.TextRequest) error {

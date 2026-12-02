@@ -4,7 +4,7 @@ import (
 	"reflect"
 	"testing"
 
-	"github.com/garyblankenship/wormhole/v3/types"
+	"github.com/garyblankenship/wormhole/v4/types"
 )
 
 // C4-03: results consume only an earlier unmatched occurrence, including ID reuse.

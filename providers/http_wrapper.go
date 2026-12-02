@@ -6,8 +6,8 @@ import (
 	"net/http"
 	"time"
 
-	"github.com/garyblankenship/wormhole/v3/config"
-	"github.com/garyblankenship/wormhole/v3/types"
+	"github.com/garyblankenship/wormhole/v4/config"
+	"github.com/garyblankenship/wormhole/v4/types"
 )
 
 type HTTPClientWrapper struct {
@@ -61,6 +61,7 @@ func NewHTTPClientWrapper(name string, providerConfig types.ProviderConfig, tlsC
 	retryConfig := defaultRetryConfig()
 	if providerConfig.MaxRetries != nil {
 		retryConfig.MaxRetries = *providerConfig.MaxRetries
+		retryConfig.ReplayNonIdempotentTransportErrors = true
 	}
 	if providerConfig.RetryDelay != nil {
 		retryConfig.InitialDelay = *providerConfig.RetryDelay

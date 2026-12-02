@@ -1,10 +1,11 @@
 package transform
 
 import (
+	"bytes"
 	"encoding/json"
 	"fmt"
 
-	"github.com/garyblankenship/wormhole/v3/types"
+	"github.com/garyblankenship/wormhole/v4/types"
 )
 
 // ParseChunks parses multiple streaming chunks from JSON data (for batch-returning providers)
@@ -50,7 +51,13 @@ func (t *StreamingTransformer) parseDefaultToolCalls(data any) []types.ToolCall 
 		// Try to unmarshal JSON string
 		if str, ok := data.(string); ok {
 			var arr []map[string]any
-			if err := json.Unmarshal([]byte(str), &arr); err == nil {
+			data := []byte(str)
+			if !json.Valid(data) {
+				return nil
+			}
+			decoder := json.NewDecoder(bytes.NewReader(data))
+			decoder.UseNumber()
+			if err := decoder.Decode(&arr); err == nil {
 				for _, m := range arr {
 					tc := t.parseToolCallFromMap(m)
 					if tc != nil {
@@ -71,6 +78,11 @@ func (t *StreamingTransformer) parseToolCallFromMap(m map[string]any) *types.Too
 	if idx, ok := m["index"].(float64); ok {
 		tc.Index = int(idx)
 	}
+	if idx, ok := m["index"].(json.Number); ok {
+		if value, err := idx.Int64(); err == nil {
+			tc.Index = int(value)
+		}
+	}
 	if id, ok := m["id"].(string); ok {
 		tc.ID = id
 	}
@@ -88,10 +100,9 @@ func (t *StreamingTransformer) parseToolCallFromMap(m map[string]any) *types.Too
 		if arguments, ok := functionMap["arguments"].(string); ok {
 			tc.Function.Arguments = arguments
 			// Try to parse arguments into map
-			var argsMap map[string]any
-			if err := json.Unmarshal([]byte(arguments), &argsMap); err == nil {
-				tc.Arguments = argsMap
-			}
+			argsMap, parseError := types.ParseToolArgs(arguments, nil)
+			tc.Arguments = argsMap
+			tc.MarkArgsError(parseError)
 		}
 	}
 

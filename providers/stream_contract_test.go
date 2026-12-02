@@ -9,11 +9,11 @@ import (
 	"testing"
 	"time"
 
-	"github.com/garyblankenship/wormhole/v3/providers/anthropic"
-	"github.com/garyblankenship/wormhole/v3/providers/gemini"
-	"github.com/garyblankenship/wormhole/v3/providers/ollama"
-	"github.com/garyblankenship/wormhole/v3/providers/openai"
-	"github.com/garyblankenship/wormhole/v3/types"
+	"github.com/garyblankenship/wormhole/v4/providers/anthropic"
+	"github.com/garyblankenship/wormhole/v4/providers/gemini"
+	"github.com/garyblankenship/wormhole/v4/providers/ollama"
+	"github.com/garyblankenship/wormhole/v4/providers/openai"
+	"github.com/garyblankenship/wormhole/v4/types"
 )
 
 // These fixtures exercise the HTTP-to-public-channel boundary, including the

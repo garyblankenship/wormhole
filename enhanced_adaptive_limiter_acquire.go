@@ -5,7 +5,7 @@ import (
 	"sync"
 	"time"
 
-	"github.com/garyblankenship/wormhole/v3/middleware"
+	"github.com/garyblankenship/wormhole/v4/middleware"
 )
 
 // EnhancedAdaptiveLimiter implements provider-aware adaptive concurrency control

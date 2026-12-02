@@ -8,7 +8,7 @@ import (
     "fmt"
     "os"
 
-    "github.com/garyblankenship/wormhole/v3"
+    "github.com/garyblankenship/wormhole/v4"
 )
 
 func main() {
@@ -40,7 +40,7 @@ import (
     "fmt"
     "os"
 
-    "github.com/garyblankenship/wormhole/v3"
+    "github.com/garyblankenship/wormhole/v4"
 )
 
 func main() {

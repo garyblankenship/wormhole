@@ -5,6 +5,7 @@ import (
 	"math/big"
 	"reflect"
 	"strconv"
+	"strings"
 )
 
 // schemaNumber accepts the numeric representations used by decoded and generated schemas.
@@ -34,6 +35,15 @@ func equalSchemaNumbers(a, b any) bool {
 	return xok && yok && x.Cmp(y) == 0
 }
 
+func compareSchemaNumbers(a, b any) (int, bool) {
+	x, xok := exactSchemaNumber(a)
+	y, yok := exactSchemaNumber(b)
+	if !xok || !yok {
+		return 0, false
+	}
+	return x.Cmp(y), true
+}
+
 func exactSchemaNumber(data any) (*big.Rat, bool) {
 	var text string
 	if n, ok := data.(json.Number); ok {
@@ -51,6 +61,15 @@ func exactSchemaNumber(data any) (*big.Rat, bool) {
 		case reflect.Float32, reflect.Float64:
 			text = strconv.FormatFloat(v.Float(), 'g', -1, v.Type().Bits())
 		default:
+			return nil, false
+		}
+	}
+	if index := strings.IndexAny(text, "eE"); index >= 0 {
+		exponent, err := strconv.Atoi(text[index+1:])
+		// Bound the expanded rational by the literal's length plus the
+		// float64 decimal exponent range supported by schemaNumber.
+		limit := len(text) + 324
+		if err != nil || exponent > limit || exponent < -limit {
 			return nil, false
 		}
 	}

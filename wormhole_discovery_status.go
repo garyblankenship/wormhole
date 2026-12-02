@@ -4,7 +4,7 @@ import (
 	"context"
 	"fmt"
 
-	"github.com/garyblankenship/wormhole/v3/discovery"
+	"github.com/garyblankenship/wormhole/v4/discovery"
 )
 
 // ListAvailableModelsWithStatus returns a provider catalog and whether it came

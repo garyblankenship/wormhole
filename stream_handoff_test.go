@@ -9,7 +9,7 @@ import (
 	"testing"
 	"time"
 
-	"github.com/garyblankenship/wormhole/v3/types"
+	"github.com/garyblankenship/wormhole/v4/types"
 )
 
 func TestStreamCancellationDuringProviderAcquisition(t *testing.T) {
@@ -95,7 +95,7 @@ func TestStreamCancellationOnPrimaryReleaseSkipsFallback(t *testing.T) {
 	releases := 0
 	out := make(chan types.StreamChunk)
 	builder := client.Text()
-	go builder.streamWithFallback(ctx, primary, func() { releases++; cancel() }, "primary", &types.TextRequest{}, []string{"first"}, []TextRoute{{Provider: "secondary", Model: "second"}}, false, out)
+	go builder.streamWithFallback(ctx, primary, func() { releases++; cancel() }, nil, &types.TextRequest{}, []string{"first"}, []TextRoute{{Provider: "secondary", Model: "second"}}, false, out)
 	select {
 	case chunk, ok := <-out:
 		if ok {

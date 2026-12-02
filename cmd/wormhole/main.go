@@ -14,9 +14,9 @@ import (
 	"syscall"
 	"time"
 
-	wormhole "github.com/garyblankenship/wormhole/v3"
-	"github.com/garyblankenship/wormhole/v3/internal/server"
-	"github.com/garyblankenship/wormhole/v3/types"
+	wormhole "github.com/garyblankenship/wormhole/v4"
+	"github.com/garyblankenship/wormhole/v4/internal/server"
+	"github.com/garyblankenship/wormhole/v4/types"
 )
 
 var version = "dev"
@@ -81,6 +81,11 @@ func runServe(args []string, stdout, stderr io.Writer, getenv func(string) strin
 	fs.SetOutput(stderr)
 	addr := fs.String("addr", "127.0.0.1:8080", "Listen address (use \":8080\" to bind all interfaces; requires WORMHOLE_API_KEY)")
 	defaultProvider := fs.String("default-provider", "", "Default provider when model has no prefix")
+	var modelAliases []string
+	fs.Func("model-alias", "Map `NAME=PROVIDER/MODEL` for proxy clients (repeatable)", func(value string) error {
+		modelAliases = append(modelAliases, value)
+		return nil
+	})
 	if err := fs.Parse(args); err != nil {
 		if err == flag.ErrHelp {
 			return 0
@@ -107,6 +112,7 @@ func runServe(args []string, stdout, stderr io.Writer, getenv func(string) strin
 	cfg := server.Config{
 		Addr:            *addr,
 		DefaultProvider: *defaultProvider,
+		ModelAliases:    modelAliases,
 		WormholeOpts:    opts,
 		ProxyAPIKey:     getenv("WORMHOLE_API_KEY"),
 		Logger:          logger,
@@ -135,6 +141,11 @@ func runServe(args []string, stdout, stderr io.Writer, getenv func(string) strin
 
 	if err := srv.Start(); err != nil && !errors.Is(err, http.ErrServerClosed) {
 		logger.Error("server error", "error", err)
+		ctx, cancel := context.WithTimeout(context.Background(), 30*time.Second)
+		defer cancel()
+		if err := srv.Shutdown(ctx); err != nil {
+			logger.Error("shutdown error", "error", err)
+		}
 		return 1
 	}
 	// ErrServerClosed means Shutdown was invoked; wait for the shutdown

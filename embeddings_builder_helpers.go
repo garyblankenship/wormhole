@@ -4,10 +4,9 @@ import (
 	"context"
 	"encoding/base64"
 	"encoding/binary"
-	"fmt"
 	"math"
 
-	"github.com/garyblankenship/wormhole/v3/types"
+	"github.com/garyblankenship/wormhole/v4/types"
 )
 
 func encodeEmbeddingsResponse(response *types.EmbeddingsResponse, format types.EmbeddingEncodingFormat) *types.EmbeddingsResponse {
@@ -34,35 +33,56 @@ func validEmbeddingEncodingFormat(format types.EmbeddingEncodingFormat) bool {
 
 func (b *EmbeddingsRequestBuilder) executeEmbeddings(ctx context.Context, request *types.EmbeddingsRequest) (*types.EmbeddingsResponse, error) {
 	return executeProviderOperation(ctx, &b.CommonBuilder, "embeddings", func(ctx context.Context, provider types.Provider) (*types.EmbeddingsResponse, error) {
-		if b.getWormhole().providerMiddleware != nil {
-			handler := b.getWormhole().providerMiddleware.ApplyEmbeddings(provider.Embeddings)
+		handler := func(ctx context.Context, forwarded types.EmbeddingsRequest) (*types.EmbeddingsResponse, error) {
+			count, err := embeddingRequestInputCount(provider, forwarded)
+			if err != nil {
+				return nil, err
+			}
+			response, err := provider.Embeddings(ctx, forwarded)
+			if err != nil {
+				return nil, err
+			}
+			if err := types.ValidateEmbeddingsResponse(response, count); err != nil {
+				return nil, err
+			}
+			return response, nil
+		}
+		if b.getWormhole().providerMiddleware == nil {
 			return handler(ctx, *request)
 		}
-
-		return provider.Embeddings(ctx, *request)
+		count, err := embeddingRequestInputCount(provider, *request)
+		if err != nil {
+			return nil, err
+		}
+		handler = b.getWormhole().providerMiddleware.ApplyEmbeddings(handler)
+		response, err := handler(ctx, *request)
+		if err != nil {
+			return nil, err
+		}
+		if err := types.ValidateEmbeddingsResponse(response, count); err != nil {
+			return nil, err
+		}
+		return response, nil
 	})
 }
 
-func placeEmbeddingBatch(out []types.Embedding, start, count int, embeddings []types.Embedding) error {
-	if len(embeddings) != count {
-		return fmt.Errorf("got %d vectors for %d inputs", len(embeddings), count)
+func embeddingRequestInputCount(provider types.Provider, request types.EmbeddingsRequest) (int, error) {
+	// Adapters that permit wire input overrides report the effective count.
+	if counter, ok := provider.(interface {
+		EmbeddingInputCount(types.EmbeddingsRequest) (int, error)
+	}); ok {
+		return counter.EmbeddingInputCount(request)
 	}
-	seen := make([]bool, count)
+	return len(request.Input), nil
+}
+
+func placeEmbeddingBatch(out []types.Embedding, start, count int, embeddings []types.Embedding) error {
+	if err := types.ValidateEmbeddingsResponse(&types.EmbeddingsResponse{Embeddings: embeddings}, count); err != nil {
+		return err
+	}
 	for _, embedding := range embeddings {
-		if embedding.Index < 0 || embedding.Index >= count {
-			return fmt.Errorf("response index %d out of range [0,%d)", embedding.Index, count)
-		}
-		if seen[embedding.Index] {
-			return fmt.Errorf("duplicate response index %d", embedding.Index)
-		}
-		seen[embedding.Index] = true
 		embedding.Index += start
 		out[embedding.Index] = embedding
-	}
-	for i, ok := range seen {
-		if !ok {
-			return fmt.Errorf("missing response index %d", i)
-		}
 	}
 	return nil
 }

@@ -4,10 +4,10 @@ import (
 	"context"
 	"net/http"
 
-	"github.com/garyblankenship/wormhole/v3/providers"
-	providerstream "github.com/garyblankenship/wormhole/v3/providers/internal/stream"
-	transform "github.com/garyblankenship/wormhole/v3/providers/internal/transform"
-	"github.com/garyblankenship/wormhole/v3/types"
+	"github.com/garyblankenship/wormhole/v4/providers"
+	providerstream "github.com/garyblankenship/wormhole/v4/providers/internal/stream"
+	transform "github.com/garyblankenship/wormhole/v4/providers/internal/transform"
+	"github.com/garyblankenship/wormhole/v4/types"
 )
 
 const (
@@ -161,10 +161,12 @@ func (p *Provider) Stream(ctx context.Context, request types.TextRequest) (<-cha
 
 	url := p.chatCompletionsURL()
 
-	body, metadata, err := p.StreamRequestWithMetadata(ctx, http.MethodPost, url, payload)
+	streamCtx, cancel := context.WithCancel(ctx)
+	body, metadata, err := p.StreamRequestWithMetadata(streamCtx, http.MethodPost, url, payload)
 	if err != nil {
+		cancel()
 		return nil, err
 	}
 
-	return p.decorateStream(ctx, p.accumulatingStream(ctx, providerstream.ProcessSSE(ctx, body, p.parseStreamChunk, 100)), metadata), nil
+	return p.decorateStream(ctx, p.accumulatingStream(ctx, providerstream.ProcessSSE(streamCtx, body, p.parseStreamChunk, 100), cancel), metadata), nil
 }

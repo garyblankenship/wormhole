@@ -223,17 +223,33 @@ func (s *NumberSchema) Validate(data any) error {
 	if !ok || math.IsNaN(num) || math.IsInf(num, 0) {
 		return NewWormholeError(ErrorCodeValidation, "data must be a finite number", false)
 	}
-	if s.Type == "integer" && math.Trunc(num) != num {
+	exact, exactOK := exactSchemaNumber(data)
+	if !exactOK {
+		return NewWormholeError(ErrorCodeValidation, "number exceeds supported precision range", false)
+	}
+	if s.Type == "integer" && !exact.IsInt() {
 		return NewWormholeError(ErrorCodeValidation, "data must be an integer", false)
 	}
 
 	// Check range constraints
-	if s.Minimum != nil && num < *s.Minimum {
-		return NewWormholeError(ErrorCodeValidation, fmt.Sprintf("number %.2f is less than minimum %.2f", num, *s.Minimum), false)
+	if s.Minimum != nil {
+		comparison, valid := compareSchemaNumbers(data, *s.Minimum)
+		if !valid {
+			return NewWormholeError(ErrorCodeValidation, "minimum must be a supported finite number", false)
+		}
+		if comparison < 0 {
+			return NewWormholeError(ErrorCodeValidation, fmt.Sprintf("number %.2f is less than minimum %.2f", num, *s.Minimum), false)
+		}
 	}
 
-	if s.Maximum != nil && num > *s.Maximum {
-		return NewWormholeError(ErrorCodeValidation, fmt.Sprintf("number %.2f exceeds maximum %.2f", num, *s.Maximum), false)
+	if s.Maximum != nil {
+		comparison, valid := compareSchemaNumbers(data, *s.Maximum)
+		if !valid {
+			return NewWormholeError(ErrorCodeValidation, "maximum must be a supported finite number", false)
+		}
+		if comparison > 0 {
+			return NewWormholeError(ErrorCodeValidation, fmt.Sprintf("number %.2f exceeds maximum %.2f", num, *s.Maximum), false)
+		}
 	}
 
 	return nil

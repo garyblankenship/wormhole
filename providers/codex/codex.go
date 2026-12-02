@@ -9,8 +9,8 @@ import (
 	"strings"
 	"time"
 
-	"github.com/garyblankenship/wormhole/v3/providers"
-	"github.com/garyblankenship/wormhole/v3/types"
+	"github.com/garyblankenship/wormhole/v4/providers"
+	"github.com/garyblankenship/wormhole/v4/types"
 )
 
 const defaultBaseURL = "https://chatgpt.com/backend-api"

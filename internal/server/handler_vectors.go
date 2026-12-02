@@ -3,7 +3,7 @@ package server
 import (
 	"net/http"
 
-	"github.com/garyblankenship/wormhole/v3/types"
+	"github.com/garyblankenship/wormhole/v4/types"
 )
 
 func (p *proxy) handleEmbeddings(w http.ResponseWriter, r *http.Request) {
@@ -51,7 +51,7 @@ func (p *proxy) handleEmbeddings(w http.ResponseWriter, r *http.Request) {
 
 	resp, err := builder.Generate(r.Context())
 	if err != nil {
-		p.logger.Error("embeddings failed", "error", types.SafeErrorValue(err), "model", types.SafeLogString(req.Model))
+		p.logModelError("embeddings failed", req.Model, err)
 		writeUpstreamError(w, err)
 		return
 	}
@@ -124,7 +124,7 @@ func (p *proxy) handleRerank(w http.ResponseWriter, r *http.Request) {
 
 	resp, err := builder.Generate(r.Context())
 	if err != nil {
-		p.logger.Error("rerank failed", "error", types.SafeErrorValue(err), "model", types.SafeLogString(req.Model))
+		p.logModelError("rerank failed", req.Model, err)
 		writeUpstreamError(w, err)
 		return
 	}

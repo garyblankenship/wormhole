@@ -1,7 +1,7 @@
 package gemini
 
 import (
-	"github.com/garyblankenship/wormhole/v3/types"
+	"github.com/garyblankenship/wormhole/v4/types"
 )
 
 // transformTools converts tools to Gemini format

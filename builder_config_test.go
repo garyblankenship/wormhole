@@ -5,7 +5,7 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/garyblankenship/wormhole/v3/types"
+	"github.com/garyblankenship/wormhole/v4/types"
 )
 
 func TestTextRequestBuilderConfiguration(t *testing.T) {

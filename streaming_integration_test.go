@@ -12,9 +12,9 @@ import (
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 
-	"github.com/garyblankenship/wormhole/v3"
-	"github.com/garyblankenship/wormhole/v3/internal/testutil"
-	"github.com/garyblankenship/wormhole/v3/types"
+	"github.com/garyblankenship/wormhole/v4"
+	"github.com/garyblankenship/wormhole/v4/internal/testutil"
+	"github.com/garyblankenship/wormhole/v4/types"
 )
 
 func TestOpenAIIntegration_StreamingGeneration(t *testing.T) {

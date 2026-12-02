@@ -5,7 +5,7 @@ import (
 	"encoding/json"
 	"fmt"
 
-	"github.com/garyblankenship/wormhole/v3/types"
+	"github.com/garyblankenship/wormhole/v4/types"
 )
 
 // RegisterTypedTool registers a type-safe tool with automatic schema generation.
@@ -51,11 +51,25 @@ func RegisterTypedTool[Args any, Result any](
 		return fmt.Errorf("failed to generate schema for tool %q: %w", name, err)
 	}
 
-	// Create a wrapper handler that unmarshals map[string]any to the typed struct
-	wrappedHandler := func(ctx context.Context, arguments map[string]any) (any, error) {
+	// Register with the existing registry
+	client.toolRegistry.Register(name, &types.ToolDefinition{
+		Tool: types.Tool{
+			Type:        "function",
+			Name:        name,
+			Description: description,
+			InputSchema: schema,
+		},
+		Handler: typedToolHandler(handler),
+	})
+
+	return nil
+}
+
+func typedToolHandler[Args any, Result any](handler func(context.Context, Args) (Result, error)) types.ToolHandler {
+	return func(ctx context.Context, arguments map[string]any) (any, error) {
 		// Convert map to JSON and back to typed struct
 		// This ensures proper type conversion and validation
-		jsonBytes, err := json.Marshal(arguments)
+		jsonBytes, err := json.Marshal(canonicalTypedToolNumbers(arguments))
 		if err != nil {
 			return nil, fmt.Errorf("failed to marshal arguments: %w", err)
 		}
@@ -67,17 +81,4 @@ func RegisterTypedTool[Args any, Result any](
 
 		return handler(ctx, typedArgs)
 	}
-
-	// Register with the existing registry
-	client.toolRegistry.Register(name, &types.ToolDefinition{
-		Tool: types.Tool{
-			Type:        "function",
-			Name:        name,
-			Description: description,
-			InputSchema: schema,
-		},
-		Handler: wrappedHandler,
-	})
-
-	return nil
 }

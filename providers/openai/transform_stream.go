@@ -3,8 +3,8 @@ package openai
 import (
 	"encoding/json"
 
-	providerTransform "github.com/garyblankenship/wormhole/v3/providers/internal/transform"
-	"github.com/garyblankenship/wormhole/v3/types"
+	providerTransform "github.com/garyblankenship/wormhole/v4/providers/internal/transform"
+	"github.com/garyblankenship/wormhole/v4/types"
 )
 
 // parseStreamChunk parses a streaming chunk

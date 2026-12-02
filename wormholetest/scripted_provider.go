@@ -8,7 +8,7 @@ import (
 	"strings"
 	"sync"
 
-	"github.com/garyblankenship/wormhole/v3/types"
+	"github.com/garyblankenship/wormhole/v4/types"
 )
 
 // ScriptOperation identifies the next permitted call in a script.

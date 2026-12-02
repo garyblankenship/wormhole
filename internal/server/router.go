@@ -3,7 +3,7 @@ package server
 import (
 	"strings"
 
-	"github.com/garyblankenship/wormhole/v3"
+	"github.com/garyblankenship/wormhole/v4"
 )
 
 // knownProviderSet is initialized once from embedded provider profiles.
@@ -32,6 +32,9 @@ type resolvedModelRoute struct {
 }
 
 func (p *proxy) resolveModelRoute(model string) resolvedModelRoute {
+	if route, ok := p.modelAliases[model]; ok {
+		return route
+	}
 	configuredProviders := p.wh.ConfiguredProviders()
 	defaultProvider := effectiveDefaultProvider(p.defaultProvider, configuredProviders)
 	provider, resolvedModel := parseModelRoute(model, defaultProvider, configuredProviders)

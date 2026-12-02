@@ -6,9 +6,9 @@ import (
 	"strings"
 	"time"
 
-	structured "github.com/garyblankenship/wormhole/v3/internal/structured"
-	providerTransform "github.com/garyblankenship/wormhole/v3/providers/internal/transform"
-	"github.com/garyblankenship/wormhole/v3/types"
+	structured "github.com/garyblankenship/wormhole/v4/internal/structured"
+	providerTransform "github.com/garyblankenship/wormhole/v4/providers/internal/transform"
+	"github.com/garyblankenship/wormhole/v4/types"
 )
 
 // transformTextResponse converts Gemini response to types.TextResponse

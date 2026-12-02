@@ -111,22 +111,6 @@ func (mc *MemoryCache) Clear() {
 }
 
 func (mc *MemoryCache) evictOldest() {
-	// The former scan used "" as its unset sentinel. Retain its behavior when
-	// that key exists: it can select no victim or a non-earliest victim.
-	if _, hasEmptyKey := mc.entries[""]; hasEmptyKey {
-		var oldestKey string
-		var oldestTime time.Time
-		for key, entry := range mc.entries {
-			if oldestKey == "" || entry.expiration.Before(oldestTime) {
-				oldestKey = key
-				oldestTime = entry.expiration
-			}
-		}
-		if oldestKey != "" {
-			mc.deleteLocked(oldestKey)
-		}
-		return
-	}
 	if len(mc.expiry) > 0 {
 		mc.deleteLocked(mc.expiry[0].key)
 	}

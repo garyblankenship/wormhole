@@ -7,10 +7,12 @@ import (
 	"log"
 	"math"
 	"net/http"
+	"os"
+	"strconv"
 	"time"
 
-	"github.com/garyblankenship/wormhole/v3/config"
-	"github.com/garyblankenship/wormhole/v3/types"
+	"github.com/garyblankenship/wormhole/v4/config"
+	"github.com/garyblankenship/wormhole/v4/types"
 )
 
 // retryConfig holds configuration for provider HTTP retries.
@@ -20,15 +22,20 @@ type retryConfig struct {
 	MaxDelay        time.Duration // Maximum delay between retries
 	BackoffMultiple float64       // Multiplier for exponential backoff
 	Jitter          bool          // Add random jitter to prevent thundering herd
+	// ReplayNonIdempotentTransportErrors is enabled only by an explicit retry
+	// budget. A transport failure cannot establish whether a POST was processed.
+	ReplayNonIdempotentTransportErrors bool
 }
 
 func defaultRetryConfig() retryConfig {
+	explicitRetryBudget, explicitRetryBudgetErr := strconv.Atoi(os.Getenv("WORMHOLE_MAX_RETRIES"))
 	return retryConfig{
-		MaxRetries:      config.GetDefaultMaxRetries(),
-		InitialDelay:    config.GetDefaultInitialDelay(),
-		MaxDelay:        config.GetDefaultMaxDelay(),
-		BackoffMultiple: config.DefaultBackoffMultiple,
-		Jitter:          config.DefaultJitterEnabled,
+		MaxRetries:                         config.GetDefaultMaxRetries(),
+		InitialDelay:                       config.GetDefaultInitialDelay(),
+		MaxDelay:                           config.GetDefaultMaxDelay(),
+		BackoffMultiple:                    config.DefaultBackoffMultiple,
+		Jitter:                             config.DefaultJitterEnabled,
+		ReplayNonIdempotentTransportErrors: explicitRetryBudgetErr == nil && explicitRetryBudget >= 0,
 	}
 }
 
@@ -129,6 +136,9 @@ func (r *retryableHTTPClient) Do(req *http.Request) (*http.Response, error) {
 		}
 		resp, err := r.observeHTTPAttempt(requestForAttempt, attempt)
 		previousRequest = requestForAttempt
+		if err != nil && !r.Config.ReplayNonIdempotentTransportErrors && !idempotentHTTPMethod(req.Method) {
+			return resp, err
+		}
 
 		// If no error and successful status, return immediately
 		if err == nil && !isRetryableStatusCode(resp.StatusCode) {
@@ -191,6 +201,15 @@ func (r *retryableHTTPClient) Do(req *http.Request) (*http.Response, error) {
 	}
 
 	return nil, fmt.Errorf("max retries (%d) exceeded: %w", r.Config.MaxRetries, lastErr)
+}
+
+func idempotentHTTPMethod(method string) bool {
+	switch method {
+	case "", http.MethodGet, http.MethodHead, http.MethodOptions, http.MethodTrace, http.MethodPut, http.MethodDelete:
+		return true
+	default:
+		return false
+	}
 }
 
 // calculateDelay computes the delay before the next retry attempt

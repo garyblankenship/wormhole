@@ -82,7 +82,7 @@ bench-profile:
 # Prepare release (requires version argument)
 prepare-release:
 	@if [ -z "$(VERSION)" ]; then \
-		echo "Usage: make prepare-release VERSION=v3.0.0"; \
+		echo "Usage: make prepare-release VERSION=v4.0.0"; \
 		exit 1; \
 	fi
 	@echo "Preparing release $(VERSION)..."
@@ -158,8 +158,8 @@ help:
 	@echo "    make perf-test     - Performance regression test"
 	@echo ""
 	@echo "  🚀 Release"
-	@echo "    make prepare-release VERSION=v3.0.0 - Prepare release"
-	@echo "    make release VERSION=v3.0.0 - Prepare and create GitHub release"
+	@echo "    make prepare-release VERSION=v4.0.0 - Prepare release"
+	@echo "    make release VERSION=v4.0.0 - Prepare and create GitHub release"
 	@echo "    make release-check - Validate release config"
 	@echo "    make release-snapshot - Create test release"
 	@echo ""

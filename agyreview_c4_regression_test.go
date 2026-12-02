@@ -7,8 +7,8 @@ import (
 	"testing"
 	"time"
 
-	"github.com/garyblankenship/wormhole/v3/middleware"
-	"github.com/garyblankenship/wormhole/v3/types"
+	"github.com/garyblankenship/wormhole/v4/middleware"
+	"github.com/garyblankenship/wormhole/v4/types"
 )
 
 // C4-07: metricsObserver must aggregate total requests and errors across

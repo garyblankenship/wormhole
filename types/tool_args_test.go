@@ -1,6 +1,9 @@
 package types
 
-import "testing"
+import (
+	"encoding/json"
+	"testing"
+)
 
 // ParseToolArgs is the single source of truth for decoding provider tool-call
 // argument JSON. It must: parse valid JSON to a map, return (nil, errMsg) on
@@ -17,7 +20,7 @@ func TestParseToolArgs(t *testing.T) {
 		if got["b"] != "x" {
 			t.Fatalf("got[b] = %v, want x", got["b"])
 		}
-		if got["a"] != float64(1) { // JSON numbers decode to float64
+		if got["a"] != json.Number("1") {
 			t.Fatalf("got[a] = %v (%T), want 1", got["a"], got["a"])
 		}
 	})

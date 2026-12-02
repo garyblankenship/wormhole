@@ -3,7 +3,7 @@ package anthropic
 import (
 	"testing"
 
-	"github.com/garyblankenship/wormhole/v3/types"
+	"github.com/garyblankenship/wormhole/v4/types"
 )
 
 func TestProviderOptionsMergedIntoMessagePayload(t *testing.T) {

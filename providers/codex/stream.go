@@ -10,7 +10,7 @@ import (
 	"io"
 	"strings"
 
-	"github.com/garyblankenship/wormhole/v3/types"
+	"github.com/garyblankenship/wormhole/v4/types"
 )
 
 const maxEventBytes = 1 << 20

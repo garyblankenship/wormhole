@@ -13,7 +13,7 @@ import (
 	"sync"
 	"time"
 
-	wormhole "github.com/garyblankenship/wormhole/v3"
+	wormhole "github.com/garyblankenship/wormhole/v4"
 )
 
 const (
@@ -25,6 +25,7 @@ const (
 type Config struct {
 	Addr            string
 	DefaultProvider string
+	ModelAliases    []string // Static NAME=PROVIDER/MODEL mappings.
 	WormholeOpts    []wormhole.Option
 	ProxyAPIKey     string
 	Logger          *slog.Logger
@@ -36,6 +37,8 @@ type proxy struct {
 	logger           *slog.Logger
 	apiKey           string
 	defaultProvider  string
+	modelAliases     map[string]resolvedModelRoute
+	aliasConfigErr   error
 	baseCancel       context.CancelFunc
 	cleartextWarning sync.Once
 }
@@ -84,6 +87,9 @@ func New(cfg Config) *proxy {
 		defaultProvider: cfg.DefaultProvider,
 		baseCancel:      baseCancel,
 	}
+	if len(cfg.ModelAliases) > 0 {
+		p.modelAliases, p.aliasConfigErr = parseModelAliases(cfg.ModelAliases, p.wh.ConfiguredProviders())
+	}
 
 	if p.apiKey == "" {
 		p.logger.Warn("proxy authentication disabled: WORMHOLE_API_KEY not set; /v1/ endpoints are unauthenticated")
@@ -102,8 +108,8 @@ func New(cfg Config) *proxy {
 		ReadHeaderTimeout: 10 * time.Second,
 		ReadTimeout:       60 * time.Second,
 		IdleTimeout:       120 * time.Second,
-		// WriteTimeout is intentionally unset: the proxy serves long-lived SSE
-		// streams (streamChat) that a global write deadline would truncate.
+		// SSE handlers refresh their deadline for each write and flush, allowing
+		// healthy streams to outlive the individual downstream write timeout.
 	}
 
 	return p
@@ -111,6 +117,9 @@ func New(cfg Config) *proxy {
 
 // Start begins listening and serving. Blocks until error or shutdown.
 func (p *proxy) Start() error {
+	if p.aliasConfigErr != nil {
+		return p.aliasConfigErr
+	}
 	// Fail closed: never expose an unauthenticated proxy on a non-loopback
 	// interface. Anyone who could reach it would spend the operator's credits.
 	if p.apiKey == "" && !isLoopbackAddr(p.server.Addr) {

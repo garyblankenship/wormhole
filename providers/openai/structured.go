@@ -3,8 +3,8 @@ package openai
 import (
 	"context"
 
-	"github.com/garyblankenship/wormhole/v3/internal/structured"
-	"github.com/garyblankenship/wormhole/v3/types"
+	"github.com/garyblankenship/wormhole/v4/internal/structured"
+	"github.com/garyblankenship/wormhole/v4/types"
 )
 
 // Structured generates a structured response

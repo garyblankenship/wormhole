@@ -1,6 +1,10 @@
 package types
 
-import "encoding/json"
+import (
+	"encoding/json"
+	"io"
+	"strings"
+)
 
 // ParseToolArgs parses a tool-call arguments JSON string into a map. On malformed
 // JSON it returns (nil, <error message>); the caller passes that message to
@@ -12,8 +16,14 @@ func ParseToolArgs(raw string, emptyVal map[string]any) (map[string]any, string)
 		return emptyVal, ""
 	}
 	m := make(map[string]any)
-	if err := json.Unmarshal([]byte(raw), &m); err != nil {
+	decoder := json.NewDecoder(strings.NewReader(raw))
+	decoder.UseNumber()
+	if err := decoder.Decode(&m); err != nil {
 		return nil, err.Error()
+	}
+	var trailing any
+	if err := decoder.Decode(&trailing); err != io.EOF {
+		return nil, "tool arguments contain trailing JSON data"
 	}
 	return m, ""
 }

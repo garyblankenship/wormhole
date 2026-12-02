@@ -3,8 +3,8 @@ package wormhole
 import (
 	"time"
 
-	"github.com/garyblankenship/wormhole/v3/providers/codex"
-	"github.com/garyblankenship/wormhole/v3/types"
+	"github.com/garyblankenship/wormhole/v4/providers/codex"
+	"github.com/garyblankenship/wormhole/v4/types"
 )
 
 // WithCodex registers account-bound Codex text generation. authPath must be

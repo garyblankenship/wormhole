@@ -1,10 +1,11 @@
 package transform
 
 import (
+	"bytes"
 	"encoding/json"
 	"fmt"
 
-	"github.com/garyblankenship/wormhole/v3/types"
+	"github.com/garyblankenship/wormhole/v4/types"
 )
 
 // StreamingConfig configures how to parse streaming responses for a provider
@@ -125,6 +126,15 @@ func (t *StreamingTransformer) ParseChunkWithMap(data []byte) (*types.TextChunk,
 	// Extract tool calls
 	if len(t.paths.toolCallField) > 0 {
 		if val := getField(response, t.paths.toolCallField); val != nil {
+			// Keep metadata and custom usage adapters on their existing numeric
+			// representation while preserving every tool argument literal.
+			var exactResponse map[string]any
+			decoder := json.NewDecoder(bytes.NewReader(data))
+			decoder.UseNumber()
+			if err := decoder.Decode(&exactResponse); err != nil {
+				return nil, response, fmt.Errorf("failed to decode tool arguments: %w", err)
+			}
+			val = getField(exactResponse, t.paths.toolCallField)
 			if t.config.ToolCallAdapter != nil {
 				toolCall, err := t.config.ToolCallAdapter(val)
 				if err != nil {

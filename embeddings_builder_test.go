@@ -12,8 +12,8 @@ import (
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 
-	"github.com/garyblankenship/wormhole/v3/types"
-	"github.com/garyblankenship/wormhole/v3/wormholetest"
+	"github.com/garyblankenship/wormhole/v4/types"
+	"github.com/garyblankenship/wormhole/v4/wormholetest"
 )
 
 func TestEmbeddingsRequestBuilder(t *testing.T) {
