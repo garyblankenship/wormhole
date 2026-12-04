@@ -15,9 +15,9 @@ import (
 	"github.com/garyblankenship/wormhole/v4/types"
 )
 
-// C6-01: handleStream must clone refs.warnings[oldWarnings:] so downstream
+// handleStream must clone refs.warnings[oldWarnings:] so downstream
 // streamDetails appending warnings cannot race with or corrupt refs.warnings.
-func TestRemediationC601_StreamWarningsCloned(t *testing.T) {
+func TestStreamWarningsCloned(t *testing.T) {
 	t.Parallel()
 
 	// Two frames: first emits a citation warning (unmappable range / empty URI),
@@ -52,8 +52,8 @@ func TestRemediationC601_StreamWarningsCloned(t *testing.T) {
 	require.GreaterOrEqual(t, len(chunks), 2)
 }
 
-// C6-04: schemaToMap must handle json.RawMessage as well as []byte and map[string]any.
-func TestRemediationC604_SchemaToMapRawMessage(t *testing.T) {
+// schemaToMap must handle json.RawMessage as well as []byte and map[string]any.
+func TestSchemaToMapRawMessage(t *testing.T) {
 	t.Parallel()
 	g := New("test-key", types.ProviderConfig{})
 
@@ -68,10 +68,10 @@ func TestRemediationC604_SchemaToMapRawMessage(t *testing.T) {
 	assert.Equal(t, true, nameProp["nullable"])
 }
 
-// C6-05: ToolResultMessage followed by UserMessage (adjacent non-model turns)
+// ToolResultMessage followed by UserMessage (adjacent non-model turns)
 // must coalesce into a single non-model turn instead of emitting adjacent
 // function + user turns.
-func TestRemediationC605_CoalesceToolResultAndUserMessage(t *testing.T) {
+func TestCoalesceToolResultAndUserMessage(t *testing.T) {
 	t.Parallel()
 	g := New("test-key", types.ProviderConfig{})
 
@@ -104,9 +104,9 @@ func TestRemediationC605_CoalesceToolResultAndUserMessage(t *testing.T) {
 	assert.Equal(t, "And tomorrow?", parts[1]["text"])
 }
 
-// C6-07: Normalized model name for gemini-3 thoughtSignature sentinel, plus
+// Normalized model name for gemini-3 thoughtSignature sentinel, plus
 // fallback to toolCall.Function.Name / toolCall.Function.Arguments.
-func TestRemediationC607_NormalizedModelSentinelAndFunctionFallback(t *testing.T) {
+func TestNormalizedModelSentinelAndFunctionFallback(t *testing.T) {
 	t.Parallel()
 	g := New("test-key", types.ProviderConfig{})
 
@@ -148,9 +148,9 @@ func TestRemediationC607_NormalizedModelSentinelAndFunctionFallback(t *testing.T
 	}
 }
 
-// C6-09: Structured sets Model, Created, preserves citation/grounding metadata,
+// Structured sets Model, Created, preserves citation/grounding metadata,
 // and validates map/[]byte/json.RawMessage schemas.
-func TestRemediationC609_StructuredMetadataAndSchemaValidation(t *testing.T) {
+func TestStructuredMetadataAndSchemaValidation(t *testing.T) {
 	t.Parallel()
 
 	t.Run("sets Model, Created, and preserves grounding/citation metadata", func(t *testing.T) {

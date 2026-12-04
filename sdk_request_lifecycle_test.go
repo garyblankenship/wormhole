@@ -13,7 +13,7 @@ import (
 	whtest "github.com/garyblankenship/wormhole/v4/wormholetest"
 )
 
-type c2FuncProvider struct {
+type sdkLifecycleTestProvider struct {
 	*types.BaseProvider
 	textFn       func(context.Context, types.TextRequest) (*types.TextResponse, error)
 	streamFn     func(context.Context, types.TextRequest) (<-chan types.StreamChunk, error)
@@ -21,35 +21,35 @@ type c2FuncProvider struct {
 	audioFn      func(context.Context, types.AudioRequest) (*types.AudioResponse, error)
 }
 
-func (p *c2FuncProvider) Text(ctx context.Context, req types.TextRequest) (*types.TextResponse, error) {
+func (p *sdkLifecycleTestProvider) Text(ctx context.Context, req types.TextRequest) (*types.TextResponse, error) {
 	if p.textFn != nil {
 		return p.textFn(ctx, req)
 	}
 	return p.BaseProvider.Text(ctx, req)
 }
 
-func (p *c2FuncProvider) Stream(ctx context.Context, req types.TextRequest) (<-chan types.StreamChunk, error) {
+func (p *sdkLifecycleTestProvider) Stream(ctx context.Context, req types.TextRequest) (<-chan types.StreamChunk, error) {
 	if p.streamFn != nil {
 		return p.streamFn(ctx, req)
 	}
 	return p.BaseProvider.Stream(ctx, req)
 }
 
-func (p *c2FuncProvider) Embeddings(ctx context.Context, req types.EmbeddingsRequest) (*types.EmbeddingsResponse, error) {
+func (p *sdkLifecycleTestProvider) Embeddings(ctx context.Context, req types.EmbeddingsRequest) (*types.EmbeddingsResponse, error) {
 	if p.embeddingsFn != nil {
 		return p.embeddingsFn(ctx, req)
 	}
 	return p.BaseProvider.Embeddings(ctx, req)
 }
 
-func (p *c2FuncProvider) Audio(ctx context.Context, req types.AudioRequest) (*types.AudioResponse, error) {
+func (p *sdkLifecycleTestProvider) Audio(ctx context.Context, req types.AudioRequest) (*types.AudioResponse, error) {
 	if p.audioFn != nil {
 		return p.audioFn(ctx, req)
 	}
 	return p.BaseProvider.Audio(ctx, req)
 }
 
-func newC2Client(t *testing.T, providers map[string]types.Provider, defaultProvider string, extraOpts ...Option) *Wormhole {
+func newSDKLifecycleTestClient(t *testing.T, providers map[string]types.Provider, defaultProvider string, extraOpts ...Option) *Wormhole {
 	t.Helper()
 	opts := []Option{
 		WithDefaultProvider(defaultProvider),
@@ -70,10 +70,10 @@ func newC2Client(t *testing.T, providers map[string]types.Provider, defaultProvi
 	return client
 }
 
-func TestC201_EmbeddingsInputDoesNotAliasCallerSlice(t *testing.T) {
+func TestEmbeddingsInputDoesNotAliasCallerSlice(t *testing.T) {
 	t.Parallel()
 
-	prov := &c2FuncProvider{
+	prov := &sdkLifecycleTestProvider{
 		BaseProvider: types.NewBaseProvider("mock"),
 		embeddingsFn: func(_ context.Context, req types.EmbeddingsRequest) (*types.EmbeddingsResponse, error) {
 			out := make([]types.Embedding, len(req.Input))
@@ -83,7 +83,7 @@ func TestC201_EmbeddingsInputDoesNotAliasCallerSlice(t *testing.T) {
 			return &types.EmbeddingsResponse{Model: req.Model, Embeddings: out}, nil
 		},
 	}
-	client := newC2Client(t, map[string]types.Provider{"mock": prov}, "mock")
+	client := newSDKLifecycleTestClient(t, map[string]types.Provider{"mock": prov}, "mock")
 
 	callerSlice := []string{"alpha", "beta"}
 	_, err := client.Embeddings().Model("embed-1").Input(callerSlice...).Generate(context.Background())
@@ -104,11 +104,11 @@ func TestC201_EmbeddingsInputDoesNotAliasCallerSlice(t *testing.T) {
 	}
 }
 
-func TestC202_BatchExecuteFirstSnapshotsRequests(t *testing.T) {
+func TestBatchExecuteFirstSnapshotsRequests(t *testing.T) {
 	t.Parallel()
 
 	secondDone := make(chan struct{})
-	prov := &c2FuncProvider{
+	prov := &sdkLifecycleTestProvider{
 		BaseProvider: types.NewBaseProvider("mock"),
 		textFn: func(_ context.Context, req types.TextRequest) (*types.TextResponse, error) {
 			if req.Model == "second" {
@@ -117,7 +117,7 @@ func TestC202_BatchExecuteFirstSnapshotsRequests(t *testing.T) {
 			return &types.TextResponse{Model: req.Model, Text: req.Model}, nil
 		},
 	}
-	client := newC2Client(t, map[string]types.Provider{"mock": prov}, "mock")
+	client := newSDKLifecycleTestClient(t, map[string]types.Provider{"mock": prov}, "mock")
 
 	// With concurrency 1, request 0 finishes and ExecuteFirst returns immediately
 	// while the worker goroutine continues to task index 1.
@@ -145,13 +145,13 @@ func TestC202_BatchExecuteFirstSnapshotsRequests(t *testing.T) {
 	}
 }
 
-func TestC203_StreamIdleTimeoutEmitsTypedErrorAndExitsOnCancel(t *testing.T) {
+func TestStreamIdleTimeoutEmitsTypedErrorAndExitsOnCancel(t *testing.T) {
 	t.Parallel()
 
 	t.Run("typed timeout error", func(t *testing.T) {
 		t.Parallel()
 
-		prov := &c2FuncProvider{
+		prov := &sdkLifecycleTestProvider{
 			BaseProvider: types.NewBaseProvider("mock"),
 			streamFn: func(ctx context.Context, _ types.TextRequest) (<-chan types.StreamChunk, error) {
 				ch := make(chan types.StreamChunk)
@@ -162,7 +162,7 @@ func TestC203_StreamIdleTimeoutEmitsTypedErrorAndExitsOnCancel(t *testing.T) {
 				return ch, nil
 			},
 		}
-		client := newC2Client(t, map[string]types.Provider{"mock": prov}, "mock", WithStreamIdleTimeout(20*time.Millisecond))
+		client := newSDKLifecycleTestClient(t, map[string]types.Provider{"mock": prov}, "mock", WithStreamIdleTimeout(20*time.Millisecond))
 
 		stream, err := client.Text().Model("m1").Prompt("hi").Stream(context.Background())
 		if err != nil {
@@ -210,7 +210,7 @@ func TestC203_StreamIdleTimeoutEmitsTypedErrorAndExitsOnCancel(t *testing.T) {
 	})
 }
 
-func TestC204_StreamTraceTerminalOnCancelAndMetadataOnPreChunkFailure(t *testing.T) {
+func TestStreamTraceTerminalOnCancelAndMetadataOnPreChunkFailure(t *testing.T) {
 	t.Parallel()
 
 	t.Run("context cancellation emits terminal StreamError", func(t *testing.T) {
@@ -221,7 +221,7 @@ func TestC204_StreamTraceTerminalOnCancelAndMetadataOnPreChunkFailure(t *testing
 		terminalDone := make(chan struct{})
 		var once sync.Once
 
-		prov := &c2FuncProvider{
+		prov := &sdkLifecycleTestProvider{
 			BaseProvider: types.NewBaseProvider("mock"),
 			streamFn: func(ctx context.Context, _ types.TextRequest) (<-chan types.StreamChunk, error) {
 				ch := make(chan types.StreamChunk, 1)
@@ -233,7 +233,7 @@ func TestC204_StreamTraceTerminalOnCancelAndMetadataOnPreChunkFailure(t *testing
 				return ch, nil
 			},
 		}
-		client := newC2Client(t, map[string]types.Provider{"mock": prov}, "mock", WithStreamTrace(func(_ context.Context, ev StreamEvent) {
+		client := newSDKLifecycleTestClient(t, map[string]types.Provider{"mock": prov}, "mock", WithStreamTrace(func(_ context.Context, ev StreamEvent) {
 			mu.Lock()
 			events = append(events, ev)
 			mu.Unlock()
@@ -287,7 +287,7 @@ func TestC204_StreamTraceTerminalOnCancelAndMetadataOnPreChunkFailure(t *testing
 	})
 }
 
-func TestC204_StreamTraceMetadataOnPreChunkFailure(t *testing.T) {
+func TestStreamTraceMetadataOnPreChunkFailure(t *testing.T) {
 	t.Parallel()
 
 	t.Run("pre-chunk fallback emits StreamStarted per attempt and populates metadata on failure", func(t *testing.T) {
@@ -296,7 +296,7 @@ func TestC204_StreamTraceMetadataOnPreChunkFailure(t *testing.T) {
 		var mu sync.Mutex
 		var events []StreamEvent
 
-		prov := &c2FuncProvider{
+		prov := &sdkLifecycleTestProvider{
 			BaseProvider: types.NewBaseProvider("mock"),
 			streamFn: func(_ context.Context, req types.TextRequest) (<-chan types.StreamChunk, error) {
 				ch := make(chan types.StreamChunk, 1)
@@ -305,7 +305,7 @@ func TestC204_StreamTraceMetadataOnPreChunkFailure(t *testing.T) {
 				return ch, nil
 			},
 		}
-		client := newC2Client(t, map[string]types.Provider{"mock": prov}, "mock", WithStreamTrace(func(_ context.Context, ev StreamEvent) {
+		client := newSDKLifecycleTestClient(t, map[string]types.Provider{"mock": prov}, "mock", WithStreamTrace(func(_ context.Context, ev StreamEvent) {
 			mu.Lock()
 			events = append(events, ev)
 			mu.Unlock()
@@ -343,13 +343,13 @@ func TestC204_StreamTraceMetadataOnPreChunkFailure(t *testing.T) {
 	})
 }
 
-func TestC205_StreamAndAccumulateRecordsContextCancellation(t *testing.T) {
+func TestStreamAndAccumulateRecordsContextCancellation(t *testing.T) {
 	t.Parallel()
 
 	t.Run("records ctx.Err when stream closes on cancel", func(t *testing.T) {
 		t.Parallel()
 
-		prov := &c2FuncProvider{
+		prov := &sdkLifecycleTestProvider{
 			BaseProvider: types.NewBaseProvider("mock"),
 			streamFn: func(ctx context.Context, _ types.TextRequest) (<-chan types.StreamChunk, error) {
 				ch := make(chan types.StreamChunk, 1)
@@ -361,7 +361,7 @@ func TestC205_StreamAndAccumulateRecordsContextCancellation(t *testing.T) {
 				return ch, nil
 			},
 		}
-		client := newC2Client(t, map[string]types.Provider{"mock": prov}, "mock")
+		client := newSDKLifecycleTestClient(t, map[string]types.Provider{"mock": prov}, "mock")
 
 		ctx, cancel := context.WithCancel(context.Background())
 		chunks, getResult, err := client.Text().Model("m1").Prompt("hi").StreamAndAccumulate(ctx)
@@ -394,7 +394,7 @@ func TestC205_StreamAndAccumulateRecordsContextCancellation(t *testing.T) {
 			{Text: "two"},
 			{Text: "three"},
 		})
-		client := newC2Client(t, map[string]types.Provider{"mock": mock}, "mock")
+		client := newSDKLifecycleTestClient(t, map[string]types.Provider{"mock": mock}, "mock")
 
 		ctx, cancel := context.WithCancel(context.Background())
 		chunks, getResult, err := client.Text().Model("m1").Prompt("hi").StreamAndAccumulate(ctx)
@@ -415,14 +415,14 @@ func TestC205_StreamAndAccumulateRecordsContextCancellation(t *testing.T) {
 	})
 }
 
-func TestC206_ProviderFallbackDoesNotLeakPrimaryBaseURL(t *testing.T) {
+func TestProviderFallbackDoesNotLeakPrimaryBaseURL(t *testing.T) {
 	t.Parallel()
 
 	var mu sync.Mutex
 	var primaryGenBaseURL, fallbackGenBaseURL string
 	var primaryStreamBaseURL, fallbackStreamBaseURL string
 
-	primaryProv := &c2FuncProvider{
+	primaryProv := &sdkLifecycleTestProvider{
 		BaseProvider: types.NewBaseProvider("primary"),
 		textFn: func(ctx context.Context, _ types.TextRequest) (*types.TextResponse, error) {
 			mu.Lock()
@@ -437,7 +437,7 @@ func TestC206_ProviderFallbackDoesNotLeakPrimaryBaseURL(t *testing.T) {
 			return nil, errors.New("primary stream down")
 		},
 	}
-	fallbackProv := &c2FuncProvider{
+	fallbackProv := &sdkLifecycleTestProvider{
 		BaseProvider: types.NewBaseProvider("fallback"),
 		textFn: func(ctx context.Context, req types.TextRequest) (*types.TextResponse, error) {
 			mu.Lock()
@@ -456,7 +456,7 @@ func TestC206_ProviderFallbackDoesNotLeakPrimaryBaseURL(t *testing.T) {
 		},
 	}
 
-	client := newC2Client(t, map[string]types.Provider{
+	client := newSDKLifecycleTestClient(t, map[string]types.Provider{
 		"primary":  primaryProv,
 		"fallback": fallbackProv,
 	}, "primary")
@@ -500,10 +500,10 @@ func TestC206_ProviderFallbackDoesNotLeakPrimaryBaseURL(t *testing.T) {
 	}
 }
 
-func TestC207_EmbeddingsBuilderSpentGuards(t *testing.T) {
+func TestEmbeddingsBuilderSpentGuards(t *testing.T) {
 	t.Parallel()
 
-	prov := &c2FuncProvider{
+	prov := &sdkLifecycleTestProvider{
 		BaseProvider: types.NewBaseProvider("mock"),
 		embeddingsFn: func(_ context.Context, req types.EmbeddingsRequest) (*types.EmbeddingsResponse, error) {
 			return &types.EmbeddingsResponse{
@@ -512,7 +512,7 @@ func TestC207_EmbeddingsBuilderSpentGuards(t *testing.T) {
 			}, nil
 		},
 	}
-	client := newC2Client(t, map[string]types.Provider{"mock": prov}, "mock")
+	client := newSDKLifecycleTestClient(t, map[string]types.Provider{"mock": prov}, "mock")
 
 	builder := client.Embeddings().Model("embed-1").Input("hello")
 	if _, err := builder.Generate(context.Background()); err != nil {
@@ -537,18 +537,18 @@ func TestC207_EmbeddingsBuilderSpentGuards(t *testing.T) {
 	}
 }
 
-func TestC208_SpeechToTextPreservesAudioFormat(t *testing.T) {
+func TestSpeechToTextPreservesAudioFormat(t *testing.T) {
 	t.Parallel()
 
 	var captured types.AudioRequest
-	prov := &c2FuncProvider{
+	prov := &sdkLifecycleTestProvider{
 		BaseProvider: types.NewBaseProvider("mock"),
 		audioFn: func(_ context.Context, req types.AudioRequest) (*types.AudioResponse, error) {
 			captured = req
 			return &types.AudioResponse{Model: req.Model, Text: "transcribed"}, nil
 		},
 	}
-	client := newC2Client(t, map[string]types.Provider{"mock": prov}, "mock")
+	client := newSDKLifecycleTestClient(t, map[string]types.Provider{"mock": prov}, "mock")
 
 	resp, err := client.Audio().
 		SpeechToText().
@@ -566,7 +566,7 @@ func TestC208_SpeechToTextPreservesAudioFormat(t *testing.T) {
 	}
 }
 
-func TestC209_SimpleFactoryWithCacheLazyAndIsolated(t *testing.T) {
+func TestSimpleFactoryWithCacheLazyAndIsolated(t *testing.T) {
 	t.Parallel()
 
 	opt := Quick.WithCache(time.Minute)

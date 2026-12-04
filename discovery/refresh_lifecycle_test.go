@@ -9,22 +9,22 @@ import (
 	"github.com/garyblankenship/wormhole/v4/types"
 )
 
-type c4CountingFetcher struct {
+type offlineRefreshTestFetcher struct {
 	name   string
 	calls  atomic.Int32
 	models []*types.ModelInfo
 }
 
-func (f *c4CountingFetcher) Name() string { return f.name }
+func (f *offlineRefreshTestFetcher) Name() string { return f.name }
 
-func (f *c4CountingFetcher) FetchModels(_ context.Context) ([]*types.ModelInfo, error) {
+func (f *offlineRefreshTestFetcher) FetchModels(_ context.Context) ([]*types.ModelInfo, error) {
 	f.calls.Add(1)
 	return f.models, nil
 }
 
-// C4-01: StartBackgroundRefresh after Stop must not panic/race with wg.Wait,
+// StartBackgroundRefresh after Stop must not panic/race with wg.Wait,
 // and negative RefreshInterval must be normalized/treated as disabled.
-func TestC401StartBackgroundRefreshAfterStopAndNegativeInterval(t *testing.T) {
+func TestStartBackgroundRefreshAfterStopAndNegativeInterval(t *testing.T) {
 	t.Parallel()
 
 	t.Run("negative refresh interval is disabled", func(t *testing.T) {
@@ -61,12 +61,12 @@ func TestC401StartBackgroundRefreshAfterStopAndNegativeInterval(t *testing.T) {
 	})
 }
 
-// C4-02: OfflineMode must prevent network refreshes in both GetModelsWithStatus
+// OfflineMode must prevent network refreshes in both GetModelsWithStatus
 // (on stale/fallback hits) and RefreshModels.
-func TestC402OfflineModeSkipsNetworkRefresh(t *testing.T) {
+func TestOfflineModeSkipsNetworkRefresh(t *testing.T) {
 	t.Parallel()
 
-	fetcher := &c4CountingFetcher{
+	fetcher := &offlineRefreshTestFetcher{
 		name:   "openai",
 		models: []*types.ModelInfo{{ID: "gpt-5.6", Provider: "openai"}},
 	}

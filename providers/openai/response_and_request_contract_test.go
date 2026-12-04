@@ -19,9 +19,9 @@ import (
 	"github.com/garyblankenship/wormhole/v4/types"
 )
 
-// C6-02: transformTextResponse must not corrupt ordinary prose containing
+// transformTextResponse must not corrupt ordinary prose containing
 // markdown JSON code snippets or multi-block responses.
-func TestRemediationC602_PreserveProseWithJSONSnippets(t *testing.T) {
+func TestPreserveProseWithJSONSnippets(t *testing.T) {
 	t.Parallel()
 	p := &Provider{}
 
@@ -38,9 +38,9 @@ func TestRemediationC602_PreserveProseWithJSONSnippets(t *testing.T) {
 	assert.Equal(t, prose, resp.Text)
 }
 
-// C6-08: Responses API separates refusal from text, streams response.refusal.delta,
+// Responses API separates refusal from text, streams response.refusal.delta,
 // and returns an error on response.failed even when error payload is nil.
-func TestRemediationC608_ResponsesRefusalAndFailedEvent(t *testing.T) {
+func TestResponsesRefusalAndFailedEvent(t *testing.T) {
 	t.Parallel()
 
 	t.Run("refusal populated separately and refusal-only response succeeds", func(t *testing.T) {
@@ -102,8 +102,8 @@ func TestRemediationC608_ResponsesRefusalAndFailedEvent(t *testing.T) {
 	})
 }
 
-// C6-11: Stream respects ProviderOptions["stream_options"] override and nil removal.
-func TestRemediationC611_StreamOptionsOverrideAndNil(t *testing.T) {
+// Stream respects ProviderOptions["stream_options"] override and nil removal.
+func TestStreamOptionsOverrideAndNil(t *testing.T) {
 	t.Parallel()
 
 	capturePayload := func(t *testing.T, opts map[string]any) map[string]any {
@@ -150,9 +150,9 @@ func TestRemediationC611_StreamOptionsOverrideAndNil(t *testing.T) {
 	})
 }
 
-// C6-12: responsesMessageContent must return a validation error instead of
+// responsesMessageContent must return a validation error instead of
 // panicking when a file part has wrong Data type or nil *FileReferenceMedia.
-func TestRemediationC612_ResponsesFilePartValidation(t *testing.T) {
+func TestResponsesFilePartValidation(t *testing.T) {
 	t.Parallel()
 
 	t.Run("wrong data type returns validation error", func(t *testing.T) {
@@ -169,9 +169,9 @@ func TestRemediationC612_ResponsesFilePartValidation(t *testing.T) {
 	})
 }
 
-// C2-08 (OpenAI side): handleSpeechToText uses request.AudioFormat for multipart
+// handleSpeechToText uses request.AudioFormat for multipart
 // filename (defaulting to wav and trimming leading dot).
-func TestRemediationC208_SpeechToTextAudioFormat(t *testing.T) {
+func TestSpeechToTextAudioFormat(t *testing.T) {
 	t.Parallel()
 
 	for _, tc := range []struct {

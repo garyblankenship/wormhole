@@ -10,9 +10,9 @@ import (
 	"github.com/garyblankenship/wormhole/v4/types"
 )
 
-// C4-03: TypedTimeoutMiddleware.ApplyStream must emit an error chunk when the
+// TypedTimeoutMiddleware.ApplyStream must emit an error chunk when the
 // timeout fires mid-stream instead of silently closing the stream.
-func TestC403TypedTimeoutMiddlewareStreamEmitsTimeoutErrorChunk(t *testing.T) {
+func TestTypedTimeoutMiddlewareStreamEmitsTimeoutErrorChunk(t *testing.T) {
 	t.Parallel()
 
 	mw := NewTypedTimeoutMiddleware(25 * time.Millisecond)
@@ -36,8 +36,8 @@ func TestC403TypedTimeoutMiddlewareStreamEmitsTimeoutErrorChunk(t *testing.T) {
 	}
 }
 
-// C4-04: ProviderLoggingMiddleware must not panic on nil responses or nil Usage.
-func TestC404ProviderLoggingMiddlewareNilGuards(t *testing.T) {
+// ProviderLoggingMiddleware must not panic on nil responses or nil Usage.
+func TestProviderLoggingMiddlewareNilGuards(t *testing.T) {
 	t.Parallel()
 
 	mw := NewProviderLoggingMiddleware("test", nil)
@@ -75,9 +75,9 @@ func TestC404ProviderLoggingMiddlewareNilGuards(t *testing.T) {
 	}
 }
 
-// C4-05: withMeasuredStream with nil upstream channel must settle metrics and
+// withMeasuredStream with nil upstream channel must settle metrics and
 // in-flight hooks immediately and return (nil, nil) without spawning a goroutine.
-func TestC405MeasuredStreamNilUpstreamSettlesImmediately(t *testing.T) {
+func TestMeasuredStreamNilUpstreamSettlesImmediately(t *testing.T) {
 	t.Parallel()
 
 	collector := NewEnhancedMetricsCollector(DefaultEnhancedMetricsConfig())
@@ -102,8 +102,8 @@ func TestC405MeasuredStreamNilUpstreamSettlesImmediately(t *testing.T) {
 	}
 }
 
-// C4-06: PrometheusExporter must emit cumulative histogram bucket counts.
-func TestC406PrometheusHistogramBucketsAreCumulative(t *testing.T) {
+// PrometheusExporter must emit cumulative histogram bucket counts.
+func TestPrometheusHistogramBucketsAreCumulative(t *testing.T) {
 	t.Parallel()
 
 	collector := NewEnhancedMetricsCollector(&EnhancedMetricsConfig{
@@ -126,9 +126,9 @@ func TestC406PrometheusHistogramBucketsAreCumulative(t *testing.T) {
 	}
 }
 
-// C4-10: JSONCleaningMiddleware.ApplyStructured must honor provider allowlist
+// JSONCleaningMiddleware.ApplyStructured must honor provider allowlist
 // and update resp.Data when cleaning succeeds.
-func TestC410JSONCleaningMiddlewareAllowlistAndDataUpdate(t *testing.T) {
+func TestJSONCleaningMiddlewareAllowlistAndDataUpdate(t *testing.T) {
 	t.Parallel()
 
 	mw := NewJSONCleaningMiddleware("gemini")
@@ -172,8 +172,8 @@ func TestC410JSONCleaningMiddlewareAllowlistAndDataUpdate(t *testing.T) {
 	}
 }
 
-// C4-12: TypedLoggingMiddleware.ApplyStream must return err even when LogErrors is false.
-func TestC412TypedLoggingMiddlewareStreamReturnsErrorWhenLogErrorsFalse(t *testing.T) {
+// TypedLoggingMiddleware.ApplyStream must return err even when LogErrors is false.
+func TestTypedLoggingMiddlewareStreamReturnsErrorWhenLogErrorsFalse(t *testing.T) {
 	t.Parallel()
 
 	mw := NewTypedLoggingMiddleware(LoggingConfig{LogErrors: false})

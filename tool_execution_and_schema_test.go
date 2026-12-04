@@ -14,7 +14,7 @@ import (
 	"github.com/garyblankenship/wormhole/v4/types"
 )
 
-func TestAgyreviewC301CooperativeCancellationPreservesErrorAndAdaptiveLatency(t *testing.T) {
+func TestToolCancellationPreservesErrorAndAdaptiveLatency(t *testing.T) {
 	t.Parallel()
 
 	t.Run("cooperative handler error on cancel is not misclassified as permit wait", func(t *testing.T) {
@@ -143,7 +143,7 @@ func (p *c3CircuitBreakerMockProvider) Text(_ context.Context, req types.TextReq
 	}, nil
 }
 
-func TestAgyreviewC302ClientCircuitBreakersPersistAcrossCalls(t *testing.T) {
+func TestClientCircuitBreakersPersistAcrossCalls(t *testing.T) {
 	t.Parallel()
 
 	provider := &c3CircuitBreakerMockProvider{BaseProvider: types.NewBaseProvider("mock")}
@@ -234,7 +234,7 @@ func TestAgyreviewC302ClientCircuitBreakersPersistAcrossCalls(t *testing.T) {
 	}
 }
 
-func TestAgyreviewC303ToolTagPreservesCommasInPatternAndDefault(t *testing.T) {
+func TestToolTagPreservesCommasInPatternAndDefault(t *testing.T) {
 	t.Parallel()
 
 	type TagArgs struct {
@@ -303,7 +303,7 @@ func TestAgyreviewC303ToolTagPreservesCommasInPatternAndDefault(t *testing.T) {
 	}
 }
 
-func TestAgyreviewC304AdaptiveExecuteAllScalesAboveInitialMaxConcurrentTools(t *testing.T) {
+func TestAdaptiveExecuteAllScalesAboveInitialMaxConcurrentTools(t *testing.T) {
 	t.Parallel()
 
 	var active atomic.Int32
@@ -372,7 +372,7 @@ func TestAgyreviewC304AdaptiveExecuteAllScalesAboveInitialMaxConcurrentTools(t *
 	}
 }
 
-func TestAgyreviewC305ToolRegistryRegisterNilDefinitionDoesNotPanic(t *testing.T) {
+func TestToolRegistryRegisterNilDefinitionDoesNotPanic(t *testing.T) {
 	t.Parallel()
 
 	registry := NewToolRegistry()
@@ -385,7 +385,7 @@ func TestAgyreviewC305ToolRegistryRegisterNilDefinitionDoesNotPanic(t *testing.T
 	}
 }
 
-func TestAgyreviewC306UnexportedAnonymousTaggedStructMatchesEncodingJSON(t *testing.T) {
+func TestToolSchemaUnexportedAnonymousTaggedStructMatchesEncodingJSON(t *testing.T) {
 	t.Parallel()
 
 	type unexportedInner struct {
@@ -413,7 +413,7 @@ func TestAgyreviewC306UnexportedAnonymousTaggedStructMatchesEncodingJSON(t *test
 	}
 }
 
-func TestAgyreviewC307ExecuteWithToolsDoesNotMutateCallerMessagesBackingArray(t *testing.T) {
+func TestExecuteWithToolsDoesNotMutateCallerMessagesBackingArray(t *testing.T) {
 	t.Parallel()
 
 	registry := NewToolRegistry()

@@ -12,9 +12,9 @@ import (
 	"github.com/garyblankenship/wormhole/v4/types"
 )
 
-// C6-03: buildContent must not emit an empty text block when c == "" and other
+// buildContent must not emit an empty text block when c == "" and other
 // content blocks (tool_use, media, thinking) are present.
-func TestRemediationC603_NoEmptyTextBlockWithOtherBlocks(t *testing.T) {
+func TestNoEmptyTextBlockWithOtherBlocks(t *testing.T) {
 	t.Parallel()
 	p := &Provider{}
 
@@ -57,9 +57,9 @@ func TestRemediationC603_NoEmptyTextBlockWithOtherBlocks(t *testing.T) {
 	})
 }
 
-// C6-06: stampProvider must clone ResponseMetadata across chunks so callers
+// stampProvider must clone ResponseMetadata across chunks so callers
 // mutating metadata on one chunk cannot corrupt another.
-func TestRemediationC606_StampProviderClonesMetadata(t *testing.T) {
+func TestStampProviderClonesMetadata(t *testing.T) {
 	t.Parallel()
 	p := New(types.ProviderConfig{APIKey: "test-key"})
 
@@ -87,9 +87,9 @@ func TestRemediationC606_StampProviderClonesMetadata(t *testing.T) {
 	assert.Equal(t, []string{"orig"}, chunks[1].ResponseMetadata.Headers["X-Test"])
 }
 
-// C6-10: ToolMessage with empty Content and non-empty Error uses Error as content;
+// ToolMessage with empty Content and non-empty Error uses Error as content;
 // transformTools defaults nil schema to {"type":"object","properties":{}}.
-func TestRemediationC610_ToolErrorFallbackAndDefaultSchema(t *testing.T) {
+func TestToolErrorFallbackAndDefaultSchema(t *testing.T) {
 	t.Parallel()
 	p := &Provider{}
 
@@ -121,9 +121,9 @@ func TestRemediationC610_ToolErrorFallbackAndDefaultSchema(t *testing.T) {
 	})
 }
 
-// C6-13: parseStreamChunk returns StreamChunk{Error: *types.WormholeError} for
+// parseStreamChunk returns StreamChunk{Error: *types.WormholeError} for
 // SSE error events so provider error classification is preserved.
-func TestRemediationC613_SSEErrorPreservesWormholeError(t *testing.T) {
+func TestSSEErrorPreservesWormholeError(t *testing.T) {
 	t.Parallel()
 	p := New(types.ProviderConfig{APIKey: "test-key"})
 

@@ -22,8 +22,8 @@ import (
 	wmtest "github.com/garyblankenship/wormhole/v4/wormholetest"
 )
 
-// C1-01: custom configured providers route with prefix stripped.
-func TestC1_01_CustomConfiguredProviderPrefixRouting(t *testing.T) {
+// custom configured providers route with prefix stripped.
+func TestCustomConfiguredProviderPrefixRouting(t *testing.T) {
 	t.Parallel()
 
 	provider, model := parseModelRoute("acme-custom/my-model", "", []string{"acme-custom"})
@@ -96,8 +96,8 @@ func (p *shutdownStreamProvider) Close() error {
 	return nil
 }
 
-// C1-02: BaseContext cancels active SSE streams on Shutdown.
-func TestC1_02_ShutdownCancelsActiveSSEStream(t *testing.T) {
+// BaseContext cancels active SSE streams on Shutdown.
+func TestShutdownCancelsActiveSSEStream(t *testing.T) {
 	t.Parallel()
 
 	provider := newShutdownStreamProvider()
@@ -165,8 +165,8 @@ func (s *shutdownCloserSpy) Close() error {
 	return nil
 }
 
-// C1-02: p.wh.Shutdown still gets a bounded fallback context when p.server.Shutdown exhausts ctx.
-func TestC1_02_ShutdownDoesNotStarveWormholeCleanup(t *testing.T) {
+// p.wh.Shutdown still gets a bounded fallback context when p.server.Shutdown exhausts ctx.
+func TestShutdownDoesNotStarveWormholeCleanup(t *testing.T) {
 	t.Parallel()
 
 	closer := &shutdownCloserSpy{}
@@ -219,8 +219,8 @@ func TestC1_02_ShutdownDoesNotStarveWormholeCleanup(t *testing.T) {
 	require.ErrorIs(t, <-serveDone, http.ErrServerClosed)
 }
 
-// C1-03: EmbeddingInput unmarshals JSON null as nil so handleEmbeddings returns 400 input_required.
-func TestC1_03_EmbeddingsNullInputRejected(t *testing.T) {
+// EmbeddingInput unmarshals JSON null as nil so handleEmbeddings returns 400 input_required.
+func TestEmbeddingsNullInputRejected(t *testing.T) {
 	t.Parallel()
 
 	p := newTestProxy(wmtest.NewMockProvider("openai"))
@@ -232,8 +232,8 @@ func TestC1_03_EmbeddingsNullInputRejected(t *testing.T) {
 	assert.Equal(t, "input_required", out.Error.Code)
 }
 
-// C1-04: completedResponsesEnvelope falls back on zero ID and Created.
-func TestC1_04_CompletedResponsesEnvelopeZeroFallbacks(t *testing.T) {
+// completedResponsesEnvelope falls back on zero ID and Created.
+func TestCompletedResponsesEnvelopeZeroFallbacks(t *testing.T) {
 	t.Parallel()
 
 	before := time.Now().Unix()
@@ -252,8 +252,8 @@ func TestC1_04_CompletedResponsesEnvelopeZeroFallbacks(t *testing.T) {
 	assert.Greater(t, len(envelope.Output[0].ID), len("msg_"))
 }
 
-// C1-05: handleResponses forwards response metadata and streamResponses logs Stream errors.
-func TestC1_05_ResponsesMetadataAndStreamErrorLogging(t *testing.T) {
+// handleResponses forwards response metadata and streamResponses logs Stream errors.
+func TestResponsesMetadataAndStreamErrorLogging(t *testing.T) {
 	t.Parallel()
 
 	t.Run("forwards response metadata headers", func(t *testing.T) {
@@ -297,8 +297,8 @@ func TestC1_05_ResponsesMetadataAndStreamErrorLogging(t *testing.T) {
 	})
 }
 
-// C1-06: Prefix-only model strings (e.g. "openai/") are rejected with 400 model_required across all endpoints.
-func TestC1_06_RejectsPrefixOnlyModelAcrossEndpoints(t *testing.T) {
+// Prefix-only model strings (e.g. "openai/") are rejected with 400 model_required across all endpoints.
+func TestRejectsPrefixOnlyModelAcrossEndpoints(t *testing.T) {
 	t.Parallel()
 
 	p := newTestProxy(wmtest.NewMockProvider("openai"))

@@ -11,9 +11,9 @@ import (
 	"github.com/garyblankenship/wormhole/v4/types"
 )
 
-// C4-07: metricsObserver must aggregate total requests and errors across
+// metricsObserver must aggregate total requests and errors across
 // error_type labels for the same (provider, model, method) before computing error rate.
-func TestC407AggregateExternalMetricsAcrossErrorTypes(t *testing.T) {
+func TestAggregateExternalMetricsAcrossErrorTypes(t *testing.T) {
 	t.Parallel()
 
 	collector := middleware.NewEnhancedMetricsCollector(&middleware.EnhancedMetricsConfig{
@@ -40,9 +40,9 @@ func TestC407AggregateExternalMetricsAcrossErrorTypes(t *testing.T) {
 	}
 }
 
-// C4-08: ProviderAdaptiveState.AdjustCapacity must honor configured
+// ProviderAdaptiveState.AdjustCapacity must honor configured
 // ErrorRateThreshold, ErrorRatePenalty, and MinSamplesForError.
-func TestC408AdjustCapacityUsesConfiguredErrorControls(t *testing.T) {
+func TestAdjustCapacityUsesConfiguredErrorControls(t *testing.T) {
 	t.Parallel()
 
 	cfg := DefaultEnhancedAdaptiveConfig()
@@ -79,8 +79,8 @@ func TestC408AdjustCapacityUsesConfiguredErrorControls(t *testing.T) {
 	}
 }
 
-// C4-09: evictIdleStates must still enforce MaxModelStates when IdleStateTTL <= 0.
-func TestC409EvictIdleStatesEnforcesMaxModelStatesWithoutTTL(t *testing.T) {
+// evictIdleStates must still enforce MaxModelStates when IdleStateTTL <= 0.
+func TestEvictIdleStatesEnforcesMaxModelStatesWithoutTTL(t *testing.T) {
 	t.Parallel()
 
 	cfg := DefaultEnhancedAdaptiveConfig()
@@ -122,8 +122,8 @@ func TestC409EvictIdleStatesEnforcesMaxModelStatesWithoutTTL(t *testing.T) {
 	}
 }
 
-// C4-11: A panicking provider factory must not deadlock waiters in provider_cache.go.
-func TestC411PanickingProviderFactoryDoesNotDeadlockWaiters(t *testing.T) {
+// A panicking provider factory must not deadlock waiters in provider_cache.go.
+func TestPanickingProviderFactoryDoesNotDeadlockWaiters(t *testing.T) {
 	t.Parallel()
 
 	client := New(

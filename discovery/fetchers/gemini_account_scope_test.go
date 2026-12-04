@@ -2,9 +2,9 @@ package fetchers
 
 import "testing"
 
-// C4-13: GeminiFetcher.AccountDiscriminator must include baseURL so different
+// GeminiFetcher.AccountDiscriminator must include baseURL so different
 // endpoints using the same API key do not collide in the model cache.
-func TestC413GeminiAccountDiscriminatorIncludesBaseURL(t *testing.T) {
+func TestGeminiAccountDiscriminatorIncludesBaseURL(t *testing.T) {
 	t.Parallel()
 
 	f1 := NewGeminiFetcher("https://generativelanguage.googleapis.com/v1beta", "same-key")
