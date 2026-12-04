@@ -60,6 +60,9 @@ func (p *Provider) transformTextResponse(response *messageResponse) *types.TextR
 }
 
 func (p *Provider) convertUsage(u messageUsage) *types.Usage {
+	if !u.hasCounts() {
+		return nil
+	}
 	return &types.Usage{
 		PromptTokens:          u.InputTokens + u.CacheReadInputTokens + u.CacheCreationInputTokens,
 		CompletionTokens:      u.OutputTokens,

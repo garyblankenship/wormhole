@@ -78,27 +78,39 @@ func openAIStreamUsage(data any) (*types.Usage, error) {
 	if !ok {
 		return nil, fmt.Errorf("unsupported usage data type: %T", data)
 	}
-	usage := &types.Usage{}
-	if v, ok := m["prompt_tokens"].(float64); ok {
-		usage.PromptTokens = int(v)
-	}
-	if v, ok := m["completion_tokens"].(float64); ok {
-		usage.CompletionTokens = int(v)
-	}
-	if v, ok := m["total_tokens"].(float64); ok {
-		usage.TotalTokens = int(v)
-	}
-	if details, ok := m["prompt_tokens_details"].(map[string]any); ok {
-		if cached, ok := details["cached_tokens"].(float64); ok {
-			usage.CacheReadTokens = int(cached)
+	return OpenAIUsageFromMap(m), nil
+}
+
+// OpenAIUsageFromMap is shared by unary and streaming Chat Completions decoding.
+// Only numeric token fields establish reported usage, including explicit zero.
+func OpenAIUsageFromMap(raw map[string]any) *types.Usage {
+	result := &types.Usage{}
+	reported := false
+	readOpenAITokenCount(raw, "prompt_tokens", &result.PromptTokens, &reported)
+	readOpenAITokenCount(raw, "completion_tokens", &result.CompletionTokens, &reported)
+	readOpenAITokenCount(raw, "total_tokens", &result.TotalTokens, &reported)
+	readOpenAITokenCount(raw, "prompt_cache_hit_tokens", &result.CacheReadTokens, &reported)
+	if details, ok := raw["prompt_tokens_details"].(map[string]any); ok {
+		cached := 0
+		readOpenAITokenCount(details, "cached_tokens", &cached, &reported)
+		if cached > 0 {
+			result.CacheReadTokens = cached
 		}
 	}
-	if details, ok := m["completion_tokens_details"].(map[string]any); ok {
-		if reasoning, ok := details["reasoning_tokens"].(float64); ok {
-			usage.ReasoningTokens = int(reasoning)
-		}
+	if details, ok := raw["completion_tokens_details"].(map[string]any); ok {
+		readOpenAITokenCount(details, "reasoning_tokens", &result.ReasoningTokens, &reported)
 	}
-	return usage, nil
+	if !reported {
+		return nil
+	}
+	return result
+}
+
+func readOpenAITokenCount(raw map[string]any, key string, destination *int, reported *bool) {
+	if value, ok := raw[key].(float64); ok {
+		*destination = int(value)
+		*reported = true
+	}
 }
 
 // NewAnthropicStreamingTransformer creates a transformer configured for Anthropic

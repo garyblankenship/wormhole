@@ -7,6 +7,10 @@ import (
 	"github.com/garyblankenship/wormhole/v4/types"
 )
 
+// SupportsReferenceImages reports support for ImagesRequest.ReferenceImages.
+// Custom image adapters can expose this method for the public image builder.
+func (g *Gemini) SupportsReferenceImages() bool { return true }
+
 // GenerateImage generates images through the unified image-generation interface.
 func (g *Gemini) GenerateImage(ctx context.Context, request types.ImageRequest) (*types.ImageResponse, error) {
 	return g.Images(ctx, request)
@@ -29,6 +33,16 @@ func (g *Gemini) buildImagesPayload(request types.ImagesRequest) (map[string]any
 	options := g.Config.MergedProviderOptions(request.Model, request.ProviderOptions)
 	if err := g.addImageReferenceParts(&parts, options); err != nil {
 		return nil, err
+	}
+	if len(request.ReferenceImages) > 0 && len(parts) > 1 {
+		return nil, g.ValidationError("reference_images and images provider option cannot both be supplied")
+	}
+	for _, image := range request.ReferenceImages {
+		part, err := g.imageInputPart(ImageInput{Data: image.Data, Base64Data: image.Base64Data, MimeType: image.MimeType})
+		if err != nil {
+			return nil, err
+		}
+		parts = append(parts, part)
 	}
 	if len(parts) > 1 {
 		payload["contents"].([]map[string]any)[0]["parts"] = parts

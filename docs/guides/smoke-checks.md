@@ -99,10 +99,9 @@ result.Usage        // *types.Usage with prompt/completion/total tokens
 result.Thinking     // *types.Thinking when reasoning_content was present
 ```
 
-These are SDK-parsed diagnostics, not independent upstream-presence evidence.
-The OpenAI-compatible adapter supplies a nonnil, zero-valued `Usage` when
-upstream accounting is omitted; it cannot distinguish omission from reported
-zero usage. `Thinking` is nil when absent. Omission is not a smoke error.
+These are SDK-parsed diagnostics. `Usage` is nil if the response reports no
+recognized token count. An explicit zero produces a nonnil `Usage`. `Thinking`
+is nil when absent. Neither omission is a smoke error.
 
 ## Local fixture versus live model evidence
 

@@ -28,8 +28,7 @@ func (p *Provider) parseStreamChunk(data []byte) (*types.StreamChunk, error) {
 		// Anthropic delivers input_tokens + cache_read/creation tokens here on
 		// message_start; only output_tokens arrives later on message_delta.
 		// Capture them now so streamed usage isn't dropped.
-		if u := event.Message.Usage; u.InputTokens > 0 || u.OutputTokens > 0 ||
-			u.CacheReadInputTokens > 0 || u.CacheCreationInputTokens > 0 {
+		if u := event.Message.Usage; u.hasCounts() {
 			chunk.Usage = p.convertUsage(u)
 			chunk.Metadata = map[string]any{"provider_usage": u.Raw}
 		}
@@ -99,10 +98,10 @@ func (p *Provider) parseStreamChunk(data []byte) (*types.StreamChunk, error) {
 		}
 		// Native events carry usage beside delta. Retain support for the
 		// nested form accepted by earlier versions and compatible gateways.
-		if event.Usage != nil {
+		if event.Usage != nil && event.Usage.hasCounts() {
 			chunk.Usage = p.convertUsage(*event.Usage)
 			chunk.Metadata = map[string]any{"provider_usage": event.Usage.Raw}
-		} else if event.Delta.Usage.InputTokens > 0 || event.Delta.Usage.OutputTokens > 0 {
+		} else if event.Delta.Usage.hasCounts() {
 			chunk.Usage = p.convertUsage(event.Delta.Usage)
 		}
 

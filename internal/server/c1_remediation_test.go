@@ -152,8 +152,8 @@ func TestC1_02_ShutdownCancelsActiveSSEStream(t *testing.T) {
 	}
 
 	assert.Equal(t, int32(1), provider.closeCount.Load())
-	<-reqDone
-	<-serveDone
+	require.NoError(t, <-reqDone)
+	require.ErrorIs(t, <-serveDone, http.ErrServerClosed)
 }
 
 type shutdownCloserSpy struct {
@@ -216,7 +216,7 @@ func TestC1_02_ShutdownDoesNotStarveWormholeCleanup(t *testing.T) {
 
 	close(releaseHandler)
 	<-clientDone
-	<-serveDone
+	require.ErrorIs(t, <-serveDone, http.ErrServerClosed)
 }
 
 // C1-03: EmbeddingInput unmarshals JSON null as nil so handleEmbeddings returns 400 input_required.

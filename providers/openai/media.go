@@ -70,6 +70,9 @@ func (p *Provider) Rerank(ctx context.Context, request types.RerankRequest) (*ty
 
 // Images generates images
 func (p *Provider) Images(ctx context.Context, request types.ImagesRequest) (*types.ImagesResponse, error) {
+	if len(request.ReferenceImages) > 0 {
+		return nil, p.ValidationError("reference images are unsupported by this image adapter")
+	}
 	payload := map[string]any{
 		"model":  request.Model,
 		"prompt": request.Prompt,

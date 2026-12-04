@@ -53,9 +53,8 @@ type OpenAICompatibleSmokeResult struct {
 	ReportedModel string
 	// FinishReason is the parsed stop reason from the chat response.
 	FinishReason types.FinishReason
-	// Usage carries SDK-parsed token accounting. The adapter supplies a
-	// zero-valued Usage when upstream usage is absent, so a nonnil value
-	// is not proof that the upstream reported accounting.
+	// Usage carries SDK-parsed token accounting. It is nil when the upstream
+	// does not report a recognized token count.
 	Usage *types.Usage
 	// Thinking carries the parsed reasoning block, or nil when absent.
 	Thinking *types.Thinking

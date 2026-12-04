@@ -47,7 +47,8 @@ func (e *ToolExecutor) executeWithTools(
 ) (*types.TextResponse, error) {
 	registry, tools, _ := e.registry.snapshot(request.Tools)
 	request.Tools = tools
-	return e.withRegistry(registry).executeWithToolSnapshot(ctx, request, handler, maxIterations)
+	var usage toolRunUsage
+	return usage.finish(e.withRegistry(registry).executeWithToolSnapshot(ctx, request, handler, maxIterations, &usage))
 }
 
 func (e *ToolExecutor) withRegistry(registry *ToolRegistry) *ToolExecutor {
@@ -59,7 +60,7 @@ func (e *ToolExecutor) withRegistry(registry *ToolRegistry) *ToolExecutor {
 }
 
 func (e *ToolExecutor) executeWithToolSnapshot(
-	ctx context.Context, request types.TextRequest, handler types.TextHandler, maxIterations int,
+	ctx context.Context, request types.TextRequest, handler types.TextHandler, maxIterations int, usage *toolRunUsage,
 ) (responseResult *types.TextResponse, resultErr error) {
 	execution := e.withRegistry(e.registry)
 	var effects atomic.Bool
@@ -96,8 +97,13 @@ func (e *ToolExecutor) executeWithToolSnapshot(
 
 		// Call the provider
 		response, err := handler(ctx, currentRequest)
+		usage.record(response, err)
 		if err != nil {
 			return nil, fmt.Errorf("provider call failed (iteration %d): %w", iteration, err)
+		}
+
+		if response == nil {
+			return nil, fmt.Errorf("provider returned a nil response (iteration %d)", iteration)
 		}
 
 		// Check if there are tool calls

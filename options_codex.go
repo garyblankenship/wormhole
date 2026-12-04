@@ -10,6 +10,8 @@ import (
 // WithCodex registers account-bound Codex text generation. authPath must be
 // explicitly supplied; credentials are read at provider construction, not at
 // option registration. Never pass an API key in config.
+// Retries require config.MaxRetries. An omitted count uses zero even when
+// WithRetries or the environment supplies a global retry budget.
 func WithCodex(authPath string, config types.ProviderConfig) Option {
 	return func(c *Config) {
 		if c.Providers == nil {

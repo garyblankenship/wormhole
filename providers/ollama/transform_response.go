@@ -70,6 +70,7 @@ func (p *Provider) parseStreamChunk(data []byte) (*types.TextChunk, error) {
 
 	if response.Done {
 		chunk.Usage = p.convertUsage(&chatResponse{
+			hasUsage:           response.hasUsage,
 			Model:              response.Model,
 			CreatedAt:          response.CreatedAt,
 			TotalDuration:      response.TotalDuration,
@@ -104,7 +105,7 @@ func (p *Provider) mapFinishReason(doneReason string) types.FinishReason {
 
 // convertUsage converts Ollama response to usage info
 func (p *Provider) convertUsage(response *chatResponse) *types.Usage {
-	if response == nil {
+	if response == nil || (!response.hasUsage && response.PromptEvalCount == 0 && response.EvalCount == 0) {
 		return nil
 	}
 

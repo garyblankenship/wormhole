@@ -37,6 +37,12 @@ func (b *ImageRequestBuilder) Prompt(prompt string) *ImageRequestBuilder {
 	return b
 }
 
+// ReferenceImages supplies inline images to guide image generation.
+func (b *ImageRequestBuilder) ReferenceImages(images ...types.ImageMedia) *ImageRequestBuilder {
+	b.request.ReferenceImages = types.CloneValue(images).([]types.ImageMedia)
+	return b
+}
+
 // Size sets the size of the generated image
 func (b *ImageRequestBuilder) Size(size string) *ImageRequestBuilder {
 	b.request.Size = size
@@ -78,6 +84,11 @@ func (b *ImageRequestBuilder) Generate(ctx context.Context) (*types.ImageRespons
 	request := cloneImageRequest(b.request)
 
 	// Validate request
+	for _, image := range request.ReferenceImages {
+		if len(image.Data) == 0 && image.Base64Data == "" {
+			return nil, types.NewValidationError("reference_images", "inline", nil, "reference images require inline data")
+		}
+	}
 	if request.Prompt == "" {
 		return nil, fmt.Errorf("no prompt provided")
 	}
@@ -95,6 +106,12 @@ func (b *ImageRequestBuilder) Generate(ctx context.Context) (*types.ImageRespons
 
 	return executeTrackedRequest(ctx, b.getWormhole(), b.idempotencyScope("image.generate"), request, func(ctx context.Context) (*types.ImageResponse, error) {
 		return executeProviderOperation(ctx, &b.CommonBuilder, "image", func(ctx context.Context, provider types.Provider) (*types.ImageResponse, error) {
+			if len(request.ReferenceImages) > 0 {
+				encoder, ok := provider.(types.ReferenceImageSupport)
+				if !ok || !encoder.SupportsReferenceImages() {
+					return nil, types.NewProviderValidationError(provider.Name(), "reference images are unsupported by this image adapter")
+				}
+			}
 			if b.getWormhole().providerMiddleware != nil {
 				handler := b.getWormhole().providerMiddleware.ApplyImage(provider.GenerateImage)
 				return handler(ctx, *request)
@@ -120,5 +137,6 @@ func cloneImageRequest(src *types.ImageRequest) *types.ImageRequest {
 		ResponseFormat: src.ResponseFormat,
 	}
 	cloned.ProviderOptions = cloneProviderOptions(src.ProviderOptions)
+	cloned.ReferenceImages = types.CloneValue(src.ReferenceImages).([]types.ImageMedia)
 	return cloned
 }

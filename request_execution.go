@@ -88,11 +88,13 @@ func executeTrackedRequest[T any](ctx context.Context, p *Wormhole, operation st
 			p.abandonIdempotencyEntry(cacheKey, entry)
 			return result, err
 		}
-		entry.err = err
+		entry.err = cloneToolRunError(err)
 		if err == nil {
 			entry.value = result
 			if payload, marshalErr := json.Marshal(result); marshalErr == nil {
 				entry.payload = payload
+			} else if text, ok := any(result).(*types.TextResponse); ok {
+				entry.value = types.CloneTextResponse(text)
 			}
 		}
 		if err == nil || handlerStarted {
@@ -150,7 +152,7 @@ func cachedIdempotentValue[T any](entry *idempotencyEntry) (T, error) {
 		return zero, fmt.Errorf("missing idempotent cache entry")
 	}
 	if entry.err != nil {
-		return zero, entry.err
+		return zero, cloneToolRunError(entry.err)
 	}
 	if len(entry.payload) > 0 {
 		var cloned T
@@ -159,6 +161,11 @@ func cachedIdempotentValue[T any](entry *idempotencyEntry) (T, error) {
 		}
 	}
 	if entry.value != nil {
+		if text, ok := entry.value.(*types.TextResponse); ok {
+			if value, ok := any(types.CloneTextResponse(text)).(T); ok {
+				return value, nil
+			}
+		}
 		if value, ok := entry.value.(T); ok {
 			return value, nil
 		}

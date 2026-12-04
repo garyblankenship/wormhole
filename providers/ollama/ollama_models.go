@@ -9,10 +9,10 @@ import (
 )
 
 // ListModels lists available Ollama models
-func (p *Provider) ListModels(ctx context.Context) (*modelsResponse, error) {
+func (p *Provider) ListModels(ctx context.Context) (*ModelsResponse, error) {
 	url := p.GetBaseURL() + "/api/tags"
 
-	var response modelsResponse
+	var response ModelsResponse
 	err := p.DoRequest(ctx, http.MethodGet, url, nil, &response)
 	if err != nil {
 		return nil, err

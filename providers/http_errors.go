@@ -25,7 +25,7 @@ func (w *HTTPClientWrapper) buildErrorResponse(statusCode int, status, url strin
 	wormholeErr := types.NewWormholeError(
 		errorCode,
 		errorMessage,
-		isRetryableStatusCode(statusCode),
+		isRetryableStatusCode(statusCode) && !isPermanentQuotaError(respBody),
 	).WithDetails(details)
 
 	wormholeErr.StatusCode = statusCode
@@ -34,6 +34,21 @@ func (w *HTTPClientWrapper) buildErrorResponse(statusCode int, status, url strin
 		wormholeErr = wormholeErr.WithRetryAfter(d)
 	}
 	return wormholeErr
+}
+
+// isPermanentQuotaError requires an explicit provider type or code. A generic
+// exhaustion message or RESOURCE_EXHAUSTED status can also describe throttling.
+func isPermanentQuotaError(body []byte) bool {
+	var payload struct {
+		Error struct {
+			Code any    `json:"code"`
+			Type string `json:"type"`
+		} `json:"error"`
+	}
+	if json.Unmarshal(body, &payload) != nil {
+		return false
+	}
+	return payload.Error.Code == "insufficient_quota" || payload.Error.Type == "insufficient_quota"
 }
 
 func (w *HTTPClientWrapper) extractErrorMessage(statusCode int, status string, respBody []byte) string {

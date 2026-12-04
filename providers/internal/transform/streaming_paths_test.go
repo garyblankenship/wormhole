@@ -58,7 +58,7 @@ func TestParseChunkWithMapReturnsRoot(t *testing.T) {
 	require.NotNil(t, chunk)
 	require.Equal(t, "chatcmpl-1", chunk.ID)
 	require.Equal(t, "hi", chunk.Text)
-	require.NotNil(t, chunk.Usage)
+	require.Nil(t, chunk.Usage, "unknown fields are preserved in the raw map, not normalized as token counts")
 	require.NotNil(t, root)
 	rawUsage, ok := root["usage"].(map[string]any)
 	require.True(t, ok)

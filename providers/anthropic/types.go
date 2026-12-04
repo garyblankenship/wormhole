@@ -94,3 +94,20 @@ func (u *messageUsage) UnmarshalJSON(data []byte) error {
 	*u = messageUsage(decoded)
 	return json.Unmarshal(data, &u.Raw)
 }
+
+func (u messageUsage) hasCounts() bool {
+	for _, key := range []string{"input_tokens", "output_tokens", "cache_read_input_tokens", "cache_creation_input_tokens"} {
+		if _, ok := u.Raw[key].(float64); ok {
+			return true
+		}
+	}
+	if creation, ok := u.Raw["cache_creation"].(map[string]any); ok {
+		for _, key := range []string{"ephemeral_5m_input_tokens", "ephemeral_1h_input_tokens"} {
+			if _, ok := creation[key].(float64); ok {
+				return true
+			}
+		}
+	}
+	// Preserve conversion of usage constructed directly by package callers.
+	return u.Raw == nil && (u.InputTokens != 0 || u.OutputTokens != 0 || u.CacheReadInputTokens != 0 || u.CacheCreationInputTokens != 0 || len(u.CacheCreation) > 0)
+}

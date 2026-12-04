@@ -107,22 +107,6 @@ func cloneEmbeddingsResponseHeader(src *types.EmbeddingsResponse) *types.Embeddi
 	return cloned
 }
 
-func mergeUsage(current, next *types.Usage) *types.Usage {
-	if next == nil {
-		return current
-	}
-	if current == nil {
-		cloned := *next
-		return &cloned
-	}
-	current.PromptTokens += next.PromptTokens
-	current.CompletionTokens += next.CompletionTokens
-	current.TotalTokens += next.TotalTokens
-	current.CacheReadTokens += next.CacheReadTokens
-	current.CacheWriteTokens += next.CacheWriteTokens
-	return current
-}
-
 func cloneEmbeddingsRequest(src *types.EmbeddingsRequest) *types.EmbeddingsRequest {
 	cloned := cloneEmbeddingsRequestMetadata(src)
 	if src != nil && len(src.Input) > 0 {

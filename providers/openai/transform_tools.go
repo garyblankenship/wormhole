@@ -124,7 +124,7 @@ func (p *Provider) transformRerankResponse(response *rerankResponse, requestMode
 		ID:      response.ID,
 		Model:   model,
 		Results: results,
-		Usage:   &types.Usage{TotalTokens: response.Usage.TotalTokens},
+		Usage:   p.convertUsage(response.Usage),
 		Created: time.Now(),
 	}
 }

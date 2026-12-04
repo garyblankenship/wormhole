@@ -11,6 +11,7 @@ func CloneTextResponse(src *TextResponse) *TextResponse {
 	dst.Metadata = CloneMap(src.Metadata)
 	dst.Thinking = cloneThinking(src.Thinking)
 	dst.Usage = CloneUsage(src.Usage)
+	dst.OperationUsage = src.OperationUsage.Clone()
 	dst.ResponseMetadata = CloneResponseMetadata(src.ResponseMetadata)
 	dst.Sources = CloneSources(src.Sources)
 	dst.Citations = CloneCitations(src.Citations)

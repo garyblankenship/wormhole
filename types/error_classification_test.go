@@ -109,12 +109,13 @@ func TestClassifyErrorExplicitSignalsBeforeStatus(t *testing.T) {
 		err  error
 		want ErrorClass
 	}{
-		{"quota 403", NewWormholeError(ErrorCodeAuth, "quota exhausted", false).WithStatusCode(http.StatusForbidden), ErrorClassQuota},
+		{"generic exhaustion 403", NewWormholeError(ErrorCodeAuth, "quota exhausted", false).WithStatusCode(http.StatusForbidden), ErrorClassAuth},
 		{"auth 403", NewWormholeError(ErrorCodeAuth, "denied", false).WithStatusCode(http.StatusForbidden), ErrorClassAuth},
 		{"unqualified 403", NewWormholeError(ErrorCodeProvider, "denied", true).WithStatusCode(http.StatusForbidden), ErrorClassAuth},
 		{"auth overrides 429", NewWormholeError(ErrorCodeAuth, "invalid key", true).WithStatusCode(http.StatusTooManyRequests), ErrorClassAuth},
 		{"quota 429", NewWormholeError(ErrorCodeRateLimit, "insufficient_quota", false).WithStatusCode(http.StatusTooManyRequests), ErrorClassQuota},
 		{"ordinary 429", NewWormholeError(ErrorCodeRateLimit, "too many requests", true).WithStatusCode(http.StatusTooManyRequests), ErrorClassRateLimit},
+		{"generic exhaustion 429", NewWormholeError(ErrorCodeRateLimit, "quota exhausted", true).WithStatusCode(http.StatusTooManyRequests), ErrorClassRateLimit},
 		{"quota code 403", NewWormholeError(ErrorCodeRateLimit, "denied", false).WithStatusCode(http.StatusForbidden), ErrorClassQuota},
 	} {
 		t.Run(tt.name, func(t *testing.T) {

@@ -17,8 +17,8 @@ func (p *Provider) parseStreamChunk(data []byte) (*types.TextChunk, error) {
 		// event a second time.
 		chunk, root, err := p.streamingTransformer.ParseChunkWithMap(data)
 		if chunk != nil && err == nil && root != nil {
-			if usage, ok := root["usage"].(map[string]any); ok {
-				chunk.Metadata = map[string]any{"provider_usage": usage}
+			if raw, ok := root["usage"].(map[string]any); ok && len(raw) > 0 {
+				chunk.Metadata = map[string]any{"provider_usage": raw}
 			}
 		}
 		return chunk, err
@@ -30,18 +30,26 @@ func (p *Provider) parseStreamChunk(data []byte) (*types.TextChunk, error) {
 		return nil, err
 	}
 
-	if len(response.Choices) == 0 {
+	if len(response.Choices) == 0 && (response.Usage == nil || len(response.Usage.Raw) == 0) {
 		return nil, nil
 	}
 
-	choice := response.Choices[0]
 	chunk := &types.StreamChunk{
 		ID:    response.ID,
 		Model: response.Model,
-		Text:  choice.Delta.Content, // Set Text field for backward compatibility
-		Delta: &types.ChunkDelta{
-			Content: choice.Delta.Content,
-		},
+	}
+	if response.Usage != nil && len(response.Usage.Raw) > 0 {
+		chunk.Usage = p.convertUsage(*response.Usage)
+		chunk.Metadata = map[string]any{"provider_usage": response.Usage.Raw}
+	}
+	if len(response.Choices) == 0 {
+		return chunk, nil
+	}
+
+	choice := response.Choices[0]
+	chunk.Text = choice.Delta.Content
+	chunk.Delta = &types.ChunkDelta{
+		Content: choice.Delta.Content,
 	}
 
 	if choice.Delta.Refusal != "" {
@@ -62,10 +70,6 @@ func (p *Provider) parseStreamChunk(data []byte) (*types.TextChunk, error) {
 	if choice.FinishReason != "" {
 		reason := p.mapFinishReason(choice.FinishReason)
 		chunk.FinishReason = &reason
-	}
-
-	if response.Usage != nil {
-		chunk.Usage = p.convertUsage(*response.Usage)
 	}
 
 	return chunk, nil
@@ -108,6 +112,13 @@ func (p *Provider) convertToolCalls(toolCalls []toolCall) []types.ToolCall {
 }
 
 func (p *Provider) convertUsage(u usage) *types.Usage {
+	if u.Raw != nil {
+		return providerTransform.OpenAIUsageFromMap(u.Raw)
+	}
+	if u.PromptTokens == 0 && u.CompletionTokens == 0 && u.TotalTokens == 0 &&
+		u.PromptCacheHitTokens == 0 && u.PromptTokensDetails == nil && u.CompletionTokensDetails == nil {
+		return nil
+	}
 	usage := &types.Usage{
 		PromptTokens:     u.PromptTokens,
 		CompletionTokens: u.CompletionTokens,

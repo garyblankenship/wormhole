@@ -71,6 +71,7 @@ type ImagesResponse struct {
 	ID               string            `json:"id"`
 	Model            string            `json:"model"`
 	Images           []GeneratedImage  `json:"images"`
+	Usage            *Usage            `json:"usage,omitempty"`
 	Created          time.Time         `json:"created"`
 	Metadata         map[string]any    `json:"metadata,omitempty"`
 }

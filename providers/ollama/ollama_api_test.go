@@ -191,8 +191,8 @@ func TestProviderModelManagement(t *testing.T) {
 		switch r.URL.Path {
 		case "/api/tags":
 			assert.Equal(t, http.MethodGet, r.Method)
-			require.NoError(t, json.NewEncoder(w).Encode(modelsResponse{
-				Models: []modelInfo{{Name: "llama3:latest", Model: "llama3", Size: 123}},
+			require.NoError(t, json.NewEncoder(w).Encode(ModelsResponse{
+				Models: []ModelInfo{{Name: "llama3:latest", Model: "llama3", Size: 123}},
 			}))
 		case "/api/pull", "/api/show", "/api/delete":
 			assert.Contains(t, []string{http.MethodPost, http.MethodDelete}, r.Method)

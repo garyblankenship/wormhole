@@ -398,10 +398,10 @@ func TestRetryableHTTPClient_calculateDelay(t *testing.T) {
 		assert.Equal(t, retryAfter, delay)
 	})
 
-	t.Run("retry after capped by max delay", func(t *testing.T) {
+	t.Run("retry after preserves earliest permitted retry", func(t *testing.T) {
 		retryAfter := 10 * time.Second // Exceeds MaxDelay
 		delay := client.calculateDelay(2, retryAfter)
-		assert.Equal(t, 5*time.Second, delay) // Capped at MaxDelay
+		assert.Equal(t, retryAfter, delay)
 	})
 
 	t.Run("jitter stays within documented twenty percent bounds", func(t *testing.T) {

@@ -167,7 +167,7 @@ func (r *retryableHTTPClient) Do(req *http.Request) (*http.Response, error) {
 			lastRetryErr = &retryableError{
 				Err:         fmt.Errorf("HTTP %d", resp.StatusCode),
 				StatusCode:  resp.StatusCode,
-				ShouldRetry: isRetryableStatusCode(resp.StatusCode),
+				ShouldRetry: !isPermanentQuotaError(body),
 				RetryAfter:  retryAfter,
 				Body:        body,
 				Headers:     resp.Header.Clone(),
@@ -190,6 +190,14 @@ func (r *retryableHTTPClient) Do(req *http.Request) (*http.Response, error) {
 
 		// Calculate delay for next attempt
 		delay := r.calculateDelay(attempt, lastRetryErr.RetryAfter)
+		if lastRetryErr.RetryAfter > 0 {
+			if delay > r.Config.MaxDelay {
+				return nil, lastErr
+			}
+			if deadline, ok := req.Context().Deadline(); ok && delay >= time.Until(deadline) {
+				return nil, lastErr
+			}
+		}
 
 		// Wait before retry, respecting context cancellation
 		select {
@@ -216,9 +224,6 @@ func idempotentHTTPMethod(method string) bool {
 func (r *retryableHTTPClient) calculateDelay(attempt int, retryAfter time.Duration) time.Duration {
 	// If server specified Retry-After, respect it
 	if retryAfter > 0 {
-		if retryAfter > r.Config.MaxDelay {
-			return r.Config.MaxDelay
-		}
 		return retryAfter
 	}
 

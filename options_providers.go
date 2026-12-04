@@ -135,6 +135,8 @@ func WithOpenAICompatible(name, baseURL string, config types.ProviderConfig) Opt
 // WithLocalOpenAI configures a no-auth local OpenAI-compatible endpoint under
 // provider name "local". Pass the OpenAI-compatible API root, usually
 // "http://host:port/v1"; Wormhole appends "/chat/completions".
+// Retries require config.MaxRetries. An omitted count uses zero even when
+// WithRetries or the environment supplies a global retry budget.
 func WithLocalOpenAI(baseURL string, config ...types.ProviderConfig) Option {
 	return func(c *Config) {
 		var cfg types.ProviderConfig

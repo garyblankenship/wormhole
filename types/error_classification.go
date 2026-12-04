@@ -32,12 +32,9 @@ func ClassifyError(err error) ErrorClass {
 		return ErrorClassUnknown
 	}
 	if wormholeErr, ok := AsWormholeError(err); ok {
-		// A quota/exhaustion signal in the message or details outranks the raw
-		// status code: an OpenAI 429 "insufficient_quota" or Gemini
-		// "RESOURCE_EXHAUSTED" is a quota cap (non-retryable), not a plain
-		// rate-limit, yet both arrive as HTTP 429. Check before the status map
-		// so the 429->rate_limit branch does not mask quota.
-		if containsAny(wormholeErr.Message+" "+wormholeErr.Details, "quota", "exhausted") ||
+		// Explicit permanent quota signals outrank the HTTP status. Generic
+		// exhaustion text also occurs in transient rate-limit responses.
+		if containsAny(wormholeErr.Message+" "+wormholeErr.Details, "insufficient_quota") ||
 			(wormholeErr.Code == ErrorCodeRateLimit && !wormholeErr.Retryable) {
 			return ErrorClassQuota
 		}
@@ -51,9 +48,6 @@ func ClassifyError(err error) ErrorClass {
 		case ErrorCodeAuth:
 			return ErrorClassAuth
 		case ErrorCodeRateLimit:
-			if !wormholeErr.Retryable || containsAny(wormholeErr.Message+" "+wormholeErr.Details, "quota", "exhausted") {
-				return ErrorClassQuota
-			}
 			return ErrorClassRateLimit
 		case ErrorCodeRequest, ErrorCodeModel, ErrorCodeValidation:
 			return ErrorClassConfig

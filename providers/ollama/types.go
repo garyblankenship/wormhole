@@ -35,6 +35,7 @@ type options struct {
 
 // chatResponse represents an Ollama chat response
 type chatResponse struct {
+	hasUsage           bool
 	Model              string    `json:"model"`
 	CreatedAt          time.Time `json:"created_at"`
 	Message            message   `json:"message"`
@@ -50,6 +51,7 @@ type chatResponse struct {
 
 // streamResponse represents an Ollama streaming chat response
 type streamResponse struct {
+	hasUsage           bool
 	Model              string    `json:"model"`
 	CreatedAt          time.Time `json:"created_at"`
 	Message            message   `json:"message"`
@@ -74,13 +76,13 @@ type embeddingsResponse struct {
 	Embedding []float64 `json:"embedding"`
 }
 
-// modelsResponse represents the Ollama models list response
-type modelsResponse struct {
-	Models []modelInfo `json:"models"`
+// ModelsResponse represents the Ollama models list response.
+type ModelsResponse struct {
+	Models []ModelInfo `json:"models"`
 }
 
-// modelInfo represents information about an Ollama model
-type modelInfo struct {
+// ModelInfo represents information about an Ollama model.
+type ModelInfo struct {
 	Name       string            `json:"name"`
 	Model      string            `json:"model"`
 	ModifiedAt time.Time         `json:"modified_at"`

@@ -200,6 +200,7 @@ func (g *Gemini) transformImagesResponse(response *geminiTextResponse, model str
 	return &types.ImagesResponse{
 		Model:    model,
 		Images:   images,
+		Usage:    convertUsage(response.UsageMetadata),
 		Created:  time.Now(),
 		Metadata: metadata,
 	}, nil

@@ -72,10 +72,7 @@ func TestRunOpenAICompatibleSmokeDiagnostics(t *testing.T) {
 		// from an exact echo. The smoke claims nothing stronger.
 		assert.Equal(t, "local-model", result.ReportedModel)
 		assert.Equal(t, "local-model", result.RequestedModel)
-		// The adapter also normalizes absent usage; this is not evidence
-		// that the upstream reported a real zero-token response.
-		require.NotNil(t, result.Usage)
-		assert.Equal(t, &types.Usage{}, result.Usage)
+		assert.Nil(t, result.Usage, "absent usage is not a zero-token report")
 		assert.Nil(t, result.Thinking)
 	})
 }

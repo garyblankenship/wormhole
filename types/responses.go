@@ -49,6 +49,8 @@ func (u Usage) IsZero() bool {
 
 // TextResponse represents a text generation response
 type TextResponse struct {
+	// OperationUsage summarizes all model calls when automatic tool execution is enabled.
+	OperationUsage   *OperationUsage   `json:"operation_usage,omitempty"`
 	ResponseMetadata *ResponseMetadata `json:"response_metadata,omitempty"`
 	Warnings         []ResponseWarning `json:"warnings,omitempty"`
 	Sources          []Source          `json:"sources,omitempty"`

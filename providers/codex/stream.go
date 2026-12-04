@@ -33,17 +33,7 @@ type response struct {
 			Text string `json:"text"`
 		} `json:"content"`
 	} `json:"output"`
-	Usage struct {
-		Input        int `json:"input_tokens"`
-		Output       int `json:"output_tokens"`
-		Total        int `json:"total_tokens"`
-		InputDetails struct {
-			Cached int `json:"cached_tokens"`
-		} `json:"input_tokens_details"`
-		OutputDetails struct {
-			Reasoning int `json:"reasoning_tokens"`
-		} `json:"output_tokens_details"`
-	} `json:"usage"`
+	Usage responseUsage `json:"usage"`
 }
 
 func (r response) text() string {
@@ -62,7 +52,30 @@ func (r response) text() string {
 }
 
 func (r response) usage() *types.Usage {
-	return &types.Usage{PromptTokens: r.Usage.Input, CompletionTokens: r.Usage.Output, TotalTokens: r.Usage.Total, CacheReadTokens: r.Usage.InputDetails.Cached, ReasoningTokens: r.Usage.OutputDetails.Reasoning}
+	u := r.Usage
+	if u.Input == nil && u.Output == nil && u.Total == nil && u.InputDetails.Cached == nil && u.OutputDetails.Reasoning == nil {
+		return nil
+	}
+	return &types.Usage{PromptTokens: tokenCount(u.Input), CompletionTokens: tokenCount(u.Output), TotalTokens: tokenCount(u.Total), CacheReadTokens: tokenCount(u.InputDetails.Cached), ReasoningTokens: tokenCount(u.OutputDetails.Reasoning)}
+}
+
+type responseUsage struct {
+	Input        *int `json:"input_tokens"`
+	Output       *int `json:"output_tokens"`
+	Total        *int `json:"total_tokens"`
+	InputDetails struct {
+		Cached *int `json:"cached_tokens"`
+	} `json:"input_tokens_details"`
+	OutputDetails struct {
+		Reasoning *int `json:"reasoning_tokens"`
+	} `json:"output_tokens_details"`
+}
+
+func tokenCount(value *int) int {
+	if value == nil {
+		return 0
+	}
+	return *value
 }
 
 // consume accepts only framed SSE events. A partial event, terminal failure,

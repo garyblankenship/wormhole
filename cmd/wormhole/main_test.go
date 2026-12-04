@@ -129,17 +129,24 @@ func testProxyGracefulShutdown(t *testing.T, shutdownError string) {
 	)
 	require.NoError(t, cmd.Start())
 	waitCh := make(chan error, 1)
+	processDone := make(chan struct{})
 	t.Cleanup(func() {
-		if cmd.ProcessState == nil || !cmd.ProcessState.Exited() {
-			_ = cmd.Process.Kill()
-			select {
-			case <-waitCh:
-			case <-time.After(5 * time.Second):
-			}
+		select {
+		case <-processDone:
+			return
+		default:
+		}
+		_ = cmd.Process.Kill()
+		select {
+		case <-processDone:
+		case <-time.After(5 * time.Second):
+			t.Error("proxy helper did not exit after cleanup")
 		}
 	})
 
+	// The waiter exits when the subprocess exits or cleanup kills it.
 	go func() {
+		defer close(processDone)
 		waitCh <- cmd.Wait()
 	}()
 

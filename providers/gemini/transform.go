@@ -22,10 +22,22 @@ const geminiRoleModel = "model"
 const geminiThoughtSignatureSentinel = "skip_thought_signature_validator"
 
 // convertUsage converts Gemini usage metadata to types.Usage.
-// Returns nil when metadata is absent.
+// Returns nil when no recognized token count was reported.
 func convertUsage(meta *usageMetadata) *types.Usage {
 	if meta == nil {
 		return nil
+	}
+	if meta.Raw != nil {
+		reported := false
+		for _, key := range []string{"promptTokenCount", "candidatesTokenCount", "totalTokenCount", "cachedContentTokenCount", "thoughtsTokenCount"} {
+			if value, ok := meta.Raw[key]; ok && value != nil {
+				reported = true
+				break
+			}
+		}
+		if !reported {
+			return nil
+		}
 	}
 	return &types.Usage{
 		PromptTokens:     meta.PromptTokenCount,

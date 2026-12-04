@@ -4,6 +4,13 @@ import (
 	"context"
 )
 
+// ReferenceImageSupport is an optional image-adapter capability. Third-party
+// adapters that encode ImagesRequest.ReferenceImages expose this method so the
+// public image builder can validate support before sending a request.
+type ReferenceImageSupport interface {
+	SupportsReferenceImages() bool
+}
+
 // ProviderWrapper wraps a provider with middleware capabilities
 type ProviderWrapper struct {
 	provider Provider
@@ -28,6 +35,12 @@ func (w *ProviderWrapper) Name() string {
 // SupportedCapabilities returns the underlying provider's supported capabilities
 func (w *ProviderWrapper) SupportedCapabilities() []ModelCapability {
 	return w.provider.SupportedCapabilities()
+}
+
+// SupportsReferenceImages forwards the underlying adapter's optional capability.
+func (w *ProviderWrapper) SupportsReferenceImages() bool {
+	adapter, ok := w.provider.(ReferenceImageSupport)
+	return ok && adapter.SupportsReferenceImages()
 }
 
 // Close closes the underlying provider

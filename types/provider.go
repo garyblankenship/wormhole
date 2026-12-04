@@ -6,9 +6,8 @@ import (
 	"io"
 )
 
-// Provider represents the unified LLM provider interface
-// All providers embed BaseProvider and override only the methods they support
-type Provider interface {
+// TextAdapter is the provider contract for generating and streaming text.
+type TextAdapter interface {
 	io.Closer
 
 	// Core provider info
@@ -18,11 +17,16 @@ type Provider interface {
 	// Text generation
 	Text(ctx context.Context, request TextRequest) (*TextResponse, error)
 
-	// Stream returns chunks until the channel closes. Callers must inspect Error
-	// on every chunk, including after a finish reason, and cancel ctx if they stop
+	// Stream returns chunks until the channel closes. Usage and errors may follow
+	// the finish reason. Inspect every chunk and cancel ctx if you stop
 	// reading early. EOF without a provider completion event or supported end
 	// marker is a stream error; a completed response may contain no text.
 	Stream(ctx context.Context, request TextRequest) (<-chan TextChunk, error)
+}
+
+// Provider is the full SDK adapter contract.
+type Provider interface {
+	TextAdapter
 
 	// Structured output
 	Structured(ctx context.Context, request StructuredRequest) (*StructuredResponse, error)
@@ -103,10 +107,16 @@ func (bp *BaseProvider) TextToSpeech(ctx context.Context, request TextToSpeechRe
 }
 
 func (bp *BaseProvider) Images(ctx context.Context, request ImagesRequest) (*ImagesResponse, error) {
+	if len(request.ReferenceImages) > 0 {
+		return nil, NewValidationError("reference_images", "unsupported", nil, "provider does not support reference images")
+	}
 	return nil, bp.NotImplementedError("Images")
 }
 
 func (bp *BaseProvider) GenerateImage(ctx context.Context, request ImageRequest) (*ImageResponse, error) {
+	if len(request.ReferenceImages) > 0 {
+		return nil, NewValidationError("reference_images", "unsupported", nil, "provider does not support reference images")
+	}
 	return nil, bp.NotImplementedError("GenerateImage")
 }
 

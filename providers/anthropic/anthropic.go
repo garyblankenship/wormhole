@@ -191,5 +191,5 @@ func (p *Provider) Audio(ctx context.Context, request types.AudioRequest) (*type
 
 // Images is not supported by Anthropic
 func (p *Provider) Images(ctx context.Context, request types.ImagesRequest) (*types.ImagesResponse, error) {
-	return nil, p.NotImplementedError("Images")
+	return p.BaseProvider.Images(ctx, request)
 }

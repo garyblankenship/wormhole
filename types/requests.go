@@ -112,6 +112,7 @@ type ImagesRequest struct {
 	Style           string         `json:"style,omitempty"`
 	N               int            `json:"n,omitempty"`
 	ResponseFormat  string         `json:"response_format,omitempty"`
+	ReferenceImages []ImageMedia   `json:"reference_images,omitempty"`
 	ProviderOptions map[string]any `json:"-"`
 }
 

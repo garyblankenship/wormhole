@@ -183,6 +183,9 @@ func (p *Provider) Embeddings(ctx context.Context, request types.EmbeddingsReque
 
 // Images generates images - Ollama doesn't support image generation natively
 func (p *Provider) Images(ctx context.Context, request types.ImagesRequest) (*types.ImagesResponse, error) {
+	if len(request.ReferenceImages) > 0 {
+		return p.BaseProvider.Images(ctx, request)
+	}
 	return nil, p.NotImplementedError("Images - Ollama does not support image generation")
 }
 
@@ -214,5 +217,8 @@ func (p *Provider) TextToSpeech(ctx context.Context, request types.TextToSpeechR
 
 // GenerateImage generates an image - not supported by Ollama
 func (p *Provider) GenerateImage(ctx context.Context, request types.ImageRequest) (*types.ImageResponse, error) {
+	if len(request.ReferenceImages) > 0 {
+		return p.BaseProvider.GenerateImage(ctx, request)
+	}
 	return nil, p.NotImplementedError("GenerateImage - Ollama does not support image generation")
 }

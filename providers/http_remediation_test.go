@@ -46,8 +46,8 @@ func TestRemediationC4I01DeterministicRetryJitter(t *testing.T) {
 	if got := client.backoffDelay(0, -1); got != time.Nanosecond {
 		t.Fatalf("positive floor=%v", got)
 	}
-	if got := client.calculateDelay(0, 2*time.Second); got != time.Second {
-		t.Fatalf("retry-after cap=%v", got)
+	if got := client.calculateDelay(0, 2*time.Second); got != 2*time.Second {
+		t.Fatalf("retry-after hint=%v", got)
 	}
 }
 

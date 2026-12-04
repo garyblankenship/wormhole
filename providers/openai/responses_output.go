@@ -104,7 +104,11 @@ func responsesFinishReason(response *responsesResponse, toolCalls []types.ToolCa
 }
 
 func (u responsesUsage) toUsage() *types.Usage {
-	if u.InputTokens == 0 && u.OutputTokens == 0 && u.TotalTokens == 0 {
+	if u.Raw != nil && !responsesUsageReported(u.Raw) {
+		return nil
+	}
+	if u.Raw == nil && u.InputTokens == 0 && u.OutputTokens == 0 && u.TotalTokens == 0 &&
+		u.InputTokensDetails == nil && u.OutputTokensDetails == nil {
 		return nil
 	}
 	result := &types.Usage{

@@ -188,11 +188,7 @@ type rerankResponse struct {
 			Image string `json:"image,omitempty"`
 		} `json:"document"`
 	} `json:"results"`
-	Usage struct {
-		SearchUnits int     `json:"search_units"`
-		TotalTokens int     `json:"total_tokens"`
-		Cost        float64 `json:"cost"`
-	} `json:"usage"`
+	Usage usage `json:"usage"`
 }
 
 type imageResponse struct {

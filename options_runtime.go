@@ -69,7 +69,9 @@ func WithUnlimitedTimeout() Option {
 
 // WithRetries sets default HTTP retry behavior for providers that do not set
 // ProviderConfig.MaxRetries or RetryDelay. maxRetries may be zero to disable
-// retries by default.
+// retries by default. Per-route counts take precedence, followed by this option,
+// then the environment or SDK default. Codex and WithLocalOpenAI require an
+// explicit per-route count and otherwise use zero, regardless of this option.
 func WithRetries(maxRetries int, delay time.Duration) Option {
 	return func(c *Config) {
 		c.DefaultRetries = maxRetries

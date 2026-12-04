@@ -1,5 +1,17 @@
 # Changelog
 
+## v4.1.0 (2026-12-04)
+
+### Features
+- Report total provider usage across automatic tool runs in `TextResponse.OperationUsage`. Failed runs expose counts through `ToolRunError`; `TextResponse.Usage` still describes the final response.
+- Add typed inline reference images and token usage for Gemini image generation. Adapters that do not support reference images reject them before sending a request.
+- Add the narrower `types.TextAdapter` interface for text and streaming consumers. Export Ollama's `ModelsResponse` and `ModelInfo` so callers can name the model-list result.
+
+### Fixes
+- Distinguish missing usage from explicitly reported zero across OpenAI-compatible, Anthropic, Gemini, Ollama, and Codex responses. Preserve cache and reasoning counts where reported.
+- Stop retrying explicit `insufficient_quota` errors. Return the upstream error instead of retrying earlier than `Retry-After` when the wait exceeds the configured cap or request deadline.
+- Keep Codex and `WithLocalOpenAI` retries opt-in through per-route configuration, even when a global retry budget is set.
+
 ## v4.0.0 (2026-12-02)
 
 ### Breaking changes
