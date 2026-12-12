@@ -9,13 +9,13 @@ import (
 	"github.com/stretchr/testify/require"
 )
 
-func TestExpandPathValidationAndFallback(t *testing.T) {
+func TestExpandPathValidation(t *testing.T) {
 	t.Parallel()
 
 	for _, path := range []string{"", "bad\x00path", filepath.Join("..", "secret")} {
 		got, err := expandPath(path)
-		require.NoError(t, err)
-		assert.Equal(t, "wormhole-cache.json", got)
+		require.Error(t, err)
+		assert.Empty(t, got)
 	}
 
 	got, err := expandPath(filepath.Join("cache", "models.json"))

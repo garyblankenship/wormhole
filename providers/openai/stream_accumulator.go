@@ -115,6 +115,7 @@ type streamFragmentAccumulator struct {
 	calls         map[int]*accumulatedToolCall // keyed by stream index
 	order         []int                        // first-seen index ordering
 	argumentBytes int
+	metadataBytes int
 }
 
 func newStreamFragmentAccumulator() *streamFragmentAccumulator {
@@ -125,34 +126,60 @@ func newStreamFragmentAccumulator() *streamFragmentAccumulator {
 
 func (s *streamFragmentAccumulator) add(frags []types.ToolCall) error {
 	for _, f := range frags {
+		acc := s.calls[f.Index]
+		if acc == nil && len(s.calls) >= providerstream.MaxToolCalls {
+			return s.discard(types.ErrStreamToolCallsLimit)
+		}
 		raw := ""
 		if f.Function != nil {
 			raw = f.Function.Arguments
 		}
 		if len(raw) > providerstream.MaxToolArgumentsBytes-s.argumentBytes {
-			clear(s.calls)
-			s.order = nil
-			return types.ErrStreamToolArgumentsLimit
+			return s.discard(types.ErrStreamToolArgumentsLimit)
 		}
-		s.argumentBytes += len(raw)
-		acc, ok := s.calls[f.Index]
-		if !ok {
+		// Providers can repeat or replace metadata on later fragments.
+		// Charge only the strings that will remain reachable after this update.
+		var next accumulatedToolCall
+		retained := s.metadataBytes
+		if acc != nil {
+			next = *acc
+			retained -= acc.metadataSize()
+		}
+		if f.ID != "" {
+			next.id = f.ID
+		}
+		if f.Type != "" {
+			next.typ = f.Type
+		}
+		if f.Name != "" {
+			next.name = f.Name
+		}
+		if next.metadataSize() > providerstream.MaxToolMetadataBytes-retained {
+			return s.discard(types.ErrStreamToolCallsLimit)
+		}
+		if acc == nil {
 			acc = &accumulatedToolCall{}
 			s.calls[f.Index] = acc
 			s.order = append(s.order, f.Index)
 		}
-		if f.ID != "" {
-			acc.id = f.ID
-		}
-		if f.Type != "" {
-			acc.typ = f.Type
-		}
-		if f.Name != "" {
-			acc.name = f.Name
-		}
-		acc.args = append(acc.args, raw...)
+		s.metadataBytes = retained + next.metadataSize()
+		s.argumentBytes += len(raw)
+		next.args = append(next.args, raw...)
+		*acc = next
 	}
 	return nil
+}
+
+func (a *accumulatedToolCall) metadataSize() int {
+	return len(a.id) + len(a.name) + len(a.typ)
+}
+
+func (s *streamFragmentAccumulator) discard(err error) error {
+	clear(s.calls)
+	s.order = nil
+	s.argumentBytes = 0
+	s.metadataBytes = 0
+	return err
 }
 
 func (s *streamFragmentAccumulator) finish() []types.ToolCall {
@@ -178,7 +205,6 @@ func (s *streamFragmentAccumulator) finish() []types.ToolCall {
 		out = append(out, toolCall)
 	}
 	// A later usage, finish, or error event must not emit these calls again.
-	clear(s.calls)
-	s.order = nil
+	s.discard(nil)
 	return out
 }

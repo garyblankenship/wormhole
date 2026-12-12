@@ -2,6 +2,8 @@ package discovery
 
 import (
 	"encoding/json"
+	"fmt"
+	"io"
 	"log"
 	"os"
 	"time"
@@ -116,6 +118,9 @@ func (c *ModelCache) setLifecycleHeld(provider string, models []*types.ModelInfo
 	}
 	c.memoryMu.Lock()
 	c.memory[provider] = entry
+	if c.enableFileCache {
+		c.acquisitionFloor[provider] = entry.Timestamp
+	}
 	c.memoryMu.Unlock()
 	if c.enableFileCache && !c.closed {
 		if err := c.persistEntry(provider, entry); err != nil {
@@ -145,13 +150,13 @@ func (c *ModelCache) loadFromFileLifecycleHeld(provider string) (*CacheEntry, bo
 	// The caller holds the provider read lock through memory promotion.
 	// Try the current provider-specific file first.
 	providerPath := c.getProviderFilePath(provider)
-	data, err := os.ReadFile(providerPath) // #nosec G304 - path validated via ValidatePath
+	data, err := readCacheFile(providerPath)
 	if err == nil {
 		entry, ok := c.decodeProviderShard(data, provider)
 		if !ok {
 			return nil, false, nil
 		}
-		if time.Since(entry.Timestamp) > c.fileTTL {
+		if time.Since(entry.Timestamp) > c.fileTTL || !c.entryMeetsFloor(provider, entry) {
 			return c.loadFromMonolithicLifecycleHeld(provider)
 		}
 		return entry, true, nil
@@ -161,13 +166,13 @@ func (c *ModelCache) loadFromFileLifecycleHeld(provider string) (*CacheEntry, bo
 	}
 
 	legacyPath := c.getLegacyProviderFilePath(provider)
-	data, err = os.ReadFile(legacyPath) // #nosec G304 - path validated via ValidatePath
+	data, err = readCacheFile(legacyPath)
 	if err == nil {
 		entry, ok := c.decodeProviderShard(data, provider)
 		if !ok {
 			return nil, false, nil
 		}
-		if time.Since(entry.Timestamp) > c.fileTTL {
+		if time.Since(entry.Timestamp) > c.fileTTL || !c.entryMeetsFloor(provider, entry) {
 			return c.loadFromMonolithicLifecycleHeld(provider)
 		}
 		return entry, true, entry
@@ -182,7 +187,7 @@ func (c *ModelCache) loadFromFileLifecycleHeld(provider string) (*CacheEntry, bo
 // loadFromMonolithicLifecycleHeld reads the legacy cache using the same exact
 // provider/account key requested by the caller.
 func (c *ModelCache) loadFromMonolithicLifecycleHeld(provider string) (*CacheEntry, bool, *CacheEntry) {
-	data, err := os.ReadFile(c.filePath) // #nosec G304 - path validated via ValidatePath
+	data, err := readBoundedCacheFile(c.filePath, maxLegacyCacheSize)
 	if err != nil {
 		return nil, false, nil // File doesn't exist or can't be read
 	}
@@ -199,7 +204,7 @@ func (c *ModelCache) loadFromMonolithicLifecycleHeld(provider string) (*CacheEnt
 	}
 
 	// Check TTL
-	if time.Since(entry.Timestamp) > c.fileTTL {
+	if time.Since(entry.Timestamp) > c.fileTTL || !c.entryMeetsFloor(provider, entry) {
 		return nil, false, nil
 	}
 
@@ -215,6 +220,35 @@ func (c *ModelCache) decodeProviderShard(data []byte, provider string) (*CacheEn
 		return nil, false
 	}
 	return &entry, true
+}
+
+// readCacheFile bounds both the initial size and the bytes actually read, so a
+// file that grows after Stat cannot bypass the cache's persistence size limit.
+func readCacheFile(path string) ([]byte, error) {
+	return readBoundedCacheFile(path, maxProviderShardVerificationSize)
+}
+
+func readBoundedCacheFile(path string, limit int64) ([]byte, error) {
+	file, err := os.Open(path) // #nosec G304 - path validated via ValidatePath
+	if err != nil {
+		return nil, err
+	}
+	defer func() { _ = file.Close() }()
+	info, err := file.Stat()
+	if err != nil {
+		return nil, err
+	}
+	if !info.Mode().IsRegular() || info.Size() > limit {
+		return nil, fmt.Errorf("cache file is not regular or exceeds %d bytes", limit)
+	}
+	data, err := io.ReadAll(io.LimitReader(file, limit+1))
+	if err != nil {
+		return nil, err
+	}
+	if int64(len(data)) > limit {
+		return nil, fmt.Errorf("cache file exceeds %d bytes", limit)
+	}
+	return data, nil
 }
 
 // scheduleMigrationLifecycleHeld transfers the caller's lifecycle read
@@ -237,4 +271,16 @@ func (c *ModelCache) scheduleMigrationLifecycleHeld(provider string, entry *Cach
 		c.migrateToShardedLifecycleHeld(provider, &entryCopy, gen)
 	}()
 	return true
+}
+
+// Callers hold lifecycle ownership. Older disk acquisitions cannot undo
+// a later Set or a Clear that preserved an ambiguous legacy file.
+func (c *ModelCache) entryMeetsFloor(provider string, entry *CacheEntry) bool {
+	if entry.Timestamp.Before(c.clearedAt) {
+		return false
+	}
+	c.memoryMu.RLock()
+	floor := c.acquisitionFloor[provider]
+	c.memoryMu.RUnlock()
+	return !entry.Timestamp.Before(floor)
 }

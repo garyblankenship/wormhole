@@ -7,6 +7,8 @@ import (
 	"encoding/json"
 	"sync"
 	"time"
+
+	"github.com/garyblankenship/wormhole/v4/types"
 )
 
 // Cache interface for middleware
@@ -149,10 +151,8 @@ func (mc *MemoryCache) cleanup() {
 // CacheKeyGenerator generates cache keys from requests
 type CacheKeyGenerator func(req any) (string, error)
 
-// DefaultCacheKeyGenerator creates a cache key by hashing the JSON representation
-// plus ProviderOptions, which carries json:"-" (so it is invisible to Marshal)
-// yet changes the upstream call — requests differing only in ProviderOptions must
-// not collide.
+// DefaultCacheKeyGenerator hashes the request and provider-visible fields
+// omitted by the default JSON representation.
 func DefaultCacheKeyGenerator(req any) (string, error) {
 	data, err := json.Marshal(req)
 	if err != nil {
@@ -170,7 +170,54 @@ func DefaultCacheKeyGenerator(req any) (string, error) {
 			h.Write(ob)
 		}
 	}
+	// ToolResultMessage marshals to the OpenAI wire format. Other providers
+	// also interpret the function name and error at each message position.
+	type toolIdentity struct {
+		Position int
+		Function string
+		Error    string
+	}
+	messages, systemPrompt := cacheMessageFields(req)
+	if systemPrompt != "" {
+		// Direct SDK requests can supply a prompt outside the message list.
+		// Its JSON string encoding is distinct from options and tool metadata.
+		if err := json.NewEncoder(h).Encode(systemPrompt); err != nil {
+			return "", err
+		}
+	}
+	var tools []toolIdentity
+	for i, message := range messages {
+		if result, ok := message.(*types.ToolResultMessage); ok && result != nil {
+			tools = append(tools, toolIdentity{i, result.FunctionName, result.Error})
+		}
+	}
+	if len(tools) > 0 {
+		if err := json.NewEncoder(h).Encode(tools); err != nil {
+			return "", err
+		}
+	}
 	return hex.EncodeToString(h.Sum(nil)), nil
+}
+
+func cacheMessageFields(req any) ([]types.Message, string) {
+	switch r := req.(type) {
+	case types.TextRequest:
+		return r.Messages, r.SystemPrompt
+	case *types.TextRequest:
+		return r.Messages, r.SystemPrompt
+	case types.StructuredRequest:
+		return r.Messages, r.SystemPrompt
+	case *types.StructuredRequest:
+		return r.Messages, r.SystemPrompt
+	case interface {
+		CacheMessageFields() ([]types.Message, string)
+	}:
+		return r.CacheMessageFields()
+	case interface{ CacheMessages() []types.Message }:
+		return r.CacheMessages(), ""
+	default:
+		return nil, ""
+	}
 }
 
 // CacheConfig holds cache middleware configuration
@@ -189,9 +236,14 @@ type CacheConfig struct {
 	MaxConcurrentFills int
 	// FillIdentity must identify the complete effective credential, tenant,
 	// route and other context-dependent downstream behavior for this request.
-	// Return empty when that identity is unavailable; such calls do not share.
+	// When coordination is enabled, a nil callback or empty identity bypasses
+	// both the stored cache and in-flight sharing.
 	// A nonempty identity also partitions stored cache entries when coordination
 	// is enabled, even when an in-flight capacity limit causes a bypass.
+	// With client idempotency and WithProviderMiddleware, this callback also
+	// runs before replay, on the original request and primary route. It must
+	// deterministically identify the caller before other middleware runs.
+	// Missing identities disable both replay and shared cache fills.
 	// Its result is hashed before retention; never return raw secrets unless
 	// hashing them in-process is acceptable to the caller's security policy.
 	FillIdentity func(ctx context.Context, req any) string

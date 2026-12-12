@@ -40,23 +40,37 @@ func (m *TypedCircuitBreakerMiddleware) ApplyText(next types.TextHandler) types.
 func (m *TypedCircuitBreakerMiddleware) ApplyStream(next types.StreamHandler) types.StreamHandler {
 	return func(ctx context.Context, request types.TextRequest) (<-chan types.StreamChunk, error) {
 		breaker := m.registry.breaker(providerIdentity(ctx), "stream")
-		if err := breaker.admit(); err != nil {
+		cycle, err := breaker.admit()
+		if err != nil {
 			return nil, err
 		}
+		settled := false
+		defer func() {
+			if !settled {
+				breaker.recordCancellation(cycle)
+			}
+		}()
 		stream, err := next(ctx, request)
 		if err != nil {
+			settled = true
 			if ctxErr := ctx.Err(); ctxErr != nil && errors.Is(err, ctxErr) {
-				breaker.recordCancellation()
+				breaker.recordCancellation(cycle)
 				return stream, err
 			}
-			return stream, breaker.recordError(err)
+			return stream, breaker.recordError(cycle, err)
 		}
 		if stream == nil {
-			breaker.recordSuccess()
+			settled = true
+			if ctx.Err() != nil {
+				breaker.recordCancellation(cycle)
+			} else {
+				breaker.recordSuccess(cycle)
+			}
 			return nil, nil
 		}
 
 		wrapped := make(chan types.StreamChunk, 1)
+		settled = true // The stream goroutine owns the outcome after handoff.
 		go func() {
 			defer close(wrapped)
 			recordedOutcome := false
@@ -65,15 +79,19 @@ func (m *TypedCircuitBreakerMiddleware) ApplyStream(next types.StreamHandler) ty
 				case chunk, ok := <-stream:
 					if !ok {
 						if !recordedOutcome {
-							breaker.recordSuccess()
+							if ctx.Err() != nil {
+								breaker.recordCancellation(cycle)
+							} else {
+								breaker.recordSuccess(cycle)
+							}
 						}
 						return
 					}
 					if chunk.Error != nil && !recordedOutcome {
 						if ctxErr := ctx.Err(); ctxErr != nil && errors.Is(chunk.Error, ctxErr) {
-							breaker.recordCancellation()
+							breaker.recordCancellation(cycle)
 						} else {
-							_ = breaker.recordError(chunk.Error)
+							_ = breaker.recordError(cycle, chunk.Error)
 						}
 						recordedOutcome = true
 					}
@@ -81,13 +99,13 @@ func (m *TypedCircuitBreakerMiddleware) ApplyStream(next types.StreamHandler) ty
 					case wrapped <- chunk:
 					case <-ctx.Done():
 						if !recordedOutcome {
-							breaker.recordCancellation()
+							breaker.recordCancellation(cycle)
 						}
 						return
 					}
 				case <-ctx.Done():
 					if !recordedOutcome {
-						breaker.recordCancellation()
+						breaker.recordCancellation(cycle)
 					}
 					return
 				}

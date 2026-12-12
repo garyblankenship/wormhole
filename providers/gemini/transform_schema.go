@@ -3,6 +3,7 @@ package gemini
 import (
 	"encoding/json"
 
+	"github.com/garyblankenship/wormhole/v4/internal/jsonvalue"
 	"github.com/garyblankenship/wormhole/v4/types"
 )
 
@@ -135,14 +136,16 @@ func (g *Gemini) schemaToMap(schema types.Schema) map[string]any {
 	// Handle raw JSON bytes and json.RawMessage
 	switch raw := schema.(type) {
 	case []byte:
-		var result map[string]any
-		if err := json.Unmarshal(raw, &result); err == nil {
-			return normalizeSchemaMap(result)
+		if value, err := jsonvalue.Decode(raw); err == nil {
+			if result, ok := value.(map[string]any); ok {
+				return normalizeSchemaMap(result)
+			}
 		}
 	case json.RawMessage:
-		var result map[string]any
-		if err := json.Unmarshal(raw, &result); err == nil {
-			return normalizeSchemaMap(result)
+		if value, err := jsonvalue.Decode(raw); err == nil {
+			if result, ok := value.(map[string]any); ok {
+				return normalizeSchemaMap(result)
+			}
 		}
 	}
 

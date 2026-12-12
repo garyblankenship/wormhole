@@ -31,6 +31,7 @@ var (
 type CircuitBreaker struct {
 	mu               sync.RWMutex
 	state            CircuitState
+	cycle            uint64 // Invalidates outcomes admitted before a state transition.
 	failures         int
 	successes        int
 	failureThreshold int
@@ -96,33 +97,42 @@ func NewCircuitBreaker(failureThreshold int, timeout time.Duration) *CircuitBrea
 
 // Execute wraps a function call with circuit breaker logic
 func (cb *CircuitBreaker) Execute(ctx context.Context, fn func() (any, error)) (any, error) {
-	if err := cb.admit(); err != nil {
+	cycle, err := cb.admit()
+	if err != nil {
 		return nil, err
 	}
 
+	settled := false
+	defer func() {
+		if !settled {
+			cb.recordCancellation(cycle)
+		}
+	}()
+
 	result, err := fn()
+	settled = true
 	if err != nil {
 		if ctxErr := ctx.Err(); ctxErr != nil && errors.Is(err, ctxErr) {
-			cb.recordCancellation()
+			cb.recordCancellation(cycle)
 			return result, err
 		}
-		return result, cb.recordError(err)
+		return result, cb.recordError(cycle, err)
 	}
-	cb.recordSuccess()
+	cb.recordSuccess(cycle)
 	return result, nil
 }
 
 // recordCancellation releases a half-open probe without treating a caller-aborted
 // request as evidence that the provider is unhealthy.
-func (cb *CircuitBreaker) recordCancellation() {
+func (cb *CircuitBreaker) recordCancellation(cycle uint64) {
 	cb.mu.Lock()
 	defer cb.mu.Unlock()
-	if cb.state == StateHalfOpen && cb.halfOpenCalls.Load() > 0 {
+	if cb.cycle == cycle && cb.state == StateHalfOpen && cb.halfOpenCalls.Load() > 0 {
 		cb.halfOpenCalls.Add(-1)
 	}
 }
 
-func (cb *CircuitBreaker) admit() error {
+func (cb *CircuitBreaker) admit() (uint64, error) {
 	cb.mu.Lock()
 	defer cb.mu.Unlock()
 
@@ -130,10 +140,11 @@ func (cb *CircuitBreaker) admit() error {
 	if cb.state == StateOpen {
 		if time.Since(cb.lastFailureTime) > cb.timeout {
 			cb.state = StateHalfOpen
+			cb.cycle++
 			cb.halfOpenCalls.Store(0)
 			cb.successes = 0
 		} else {
-			return wrapMiddlewareError("circuit_breaker", "execute", ErrCircuitOpen)
+			return 0, wrapMiddlewareError("circuit_breaker", "execute", ErrCircuitOpen)
 		}
 	}
 
@@ -143,7 +154,7 @@ func (cb *CircuitBreaker) admit() error {
 		for {
 			current := cb.halfOpenCalls.Load()
 			if current >= cb.maxHalfOpenCalls {
-				return wrapMiddlewareError("circuit_breaker", "execute", ErrCircuitOpen)
+				return 0, wrapMiddlewareError("circuit_breaker", "execute", ErrCircuitOpen)
 			}
 			// Atomic increment - only proceeds if no concurrent modification
 			if cb.halfOpenCalls.CompareAndSwap(current, current+1) {
@@ -152,24 +163,29 @@ func (cb *CircuitBreaker) admit() error {
 			// CAS failed (another goroutine incremented), retry
 		}
 	}
-	return nil
+	return cb.cycle, nil
 }
 
-func (cb *CircuitBreaker) recordError(err error) error {
+func (cb *CircuitBreaker) recordError(cycle uint64, err error) error {
 	if classifyCircuitError(err) == circuitErrorNeutral {
-		cb.recordCancellation()
+		cb.recordCancellation(cycle)
 		return err
 	}
 	cb.mu.Lock()
 	defer cb.mu.Unlock()
-	_, wrapped := cb.handleError(nil, wrapIfNotWormholeError("circuit_breaker", err))
+	wrapped := wrapIfNotWormholeError("circuit_breaker", err)
+	if cb.cycle == cycle {
+		cb.handleError(nil, wrapped)
+	}
 	return wrapped
 }
 
-func (cb *CircuitBreaker) recordSuccess() {
+func (cb *CircuitBreaker) recordSuccess(cycle uint64) {
 	cb.mu.Lock()
 	defer cb.mu.Unlock()
-	cb.handleSuccess(nil)
+	if cb.cycle == cycle {
+		cb.handleSuccess(nil)
+	}
 }
 
 func (cb *CircuitBreaker) handleError(result any, err error) (any, error) {
@@ -180,10 +196,12 @@ func (cb *CircuitBreaker) handleError(result any, err error) (any, error) {
 	case StateClosed:
 		if cb.failures >= cb.failureThreshold {
 			cb.state = StateOpen
+			cb.cycle++
 		}
 	case StateHalfOpen:
 		// Any failure in half-open state reopens the circuit
 		cb.state = StateOpen
+		cb.cycle++
 		cb.failures = cb.failureThreshold
 		cb.halfOpenCalls.Store(0) // Reset for next half-open cycle
 	}
@@ -199,6 +217,7 @@ func (cb *CircuitBreaker) handleSuccess(result any) any {
 		cb.successes++
 		if cb.successes >= cb.successThreshold {
 			cb.state = StateClosed
+			cb.cycle++
 			cb.successes = 0
 			cb.halfOpenCalls.Store(0) // Reset for next half-open cycle
 		}

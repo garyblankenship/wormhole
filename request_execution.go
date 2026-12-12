@@ -3,13 +3,12 @@ package wormhole
 import (
 	"container/list"
 	"context"
-	"crypto/sha256"
-	"encoding/hex"
 	"encoding/json"
 	"errors"
 	"fmt"
 	"time"
 
+	"github.com/garyblankenship/wormhole/v4/middleware"
 	"github.com/garyblankenship/wormhole/v4/types"
 )
 
@@ -49,7 +48,7 @@ func executeTrackedRequest[T any](ctx context.Context, p *Wormhole, operation st
 		return fn(ctx)
 	}
 
-	cacheKey, ok := p.idempotencyCacheKey(operation, request)
+	cacheKey, ok := p.scopedIdempotencyKey(ctx, operation, request)
 	if !ok {
 		return fn(ctx)
 	}
@@ -195,24 +194,13 @@ func (p *Wormhole) idempotencyCacheKey(operation string, request any) (string, b
 	if !p.hasIdempotency() {
 		return "", false
 	}
-	payload, err := json.Marshal(request)
+	// Use the same provider-visible identity as response caching. If a field
+	// cannot be encoded, bypass reuse instead of hashing a partial request.
+	key, err := middleware.DefaultCacheKeyGenerator(request)
 	if err != nil {
 		return "", false
 	}
-	h := sha256.New()
-	h.Write(payload)
-	// ProviderOptions carries json:"-" so json.Marshal(request) above excludes it;
-	// fold it in separately so requests differing only in provider-specific options
-	// don't collide on the same idempotency key. Mirrors DefaultCacheKeyGenerator
-	// (middleware/cache.go).
-	if po, ok := request.(interface{ GetProviderOptions() map[string]any }); ok {
-		if opts := po.GetProviderOptions(); len(opts) > 0 {
-			if ob, err := json.Marshal(opts); err == nil {
-				h.Write(ob)
-			}
-		}
-	}
-	return p.config.Idempotency.Key + ":" + operation + ":" + hex.EncodeToString(h.Sum(nil)), true
+	return p.config.Idempotency.Key + ":" + operation + ":" + key, true
 }
 
 func (p *Wormhole) loadOrCreateIdempotencyEntry(cacheKey string, now time.Time) (*idempotencyEntry, bool, error) {

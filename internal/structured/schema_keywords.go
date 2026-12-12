@@ -3,7 +3,8 @@ package structured
 import (
 	"fmt"
 	"regexp"
-	"strings"
+
+	"github.com/garyblankenship/wormhole/v4/internal/jsonvalue"
 )
 
 // checkMetaKeyword validates assertions and annotations that never produce
@@ -126,21 +127,21 @@ func (collector *definitionCollector) checkApplicatorKeyword(node *schemaNode, p
 // checkNumericBoundKeyword validates numeric bound assertions.
 func checkNumericBoundKeyword(path, key string, raw any) (bool, error) {
 	switch key {
-	case "minimum", "maximum", "exclusiveMinimum", "exclusiveMaximum", "multipleOf", "minLength", "maxLength", "minItems", "maxItems":
+	case "minLength", "maxLength", "minItems", "maxItems":
+		if _, ok := lengthBound(raw); !ok {
+			return true, invalidKeyword(path, key)
+		}
+		return true, nil
+	case "minimum", "maximum", "exclusiveMinimum", "exclusiveMaximum", "multipleOf":
 	default:
 		return false, nil
 	}
-	n, ok := number(raw)
+	n, ok := jsonvalue.Number(raw)
 	if !ok {
 		return true, invalidKeyword(path, key)
 	}
-	if key == "multipleOf" && n <= 0 {
+	if key == "multipleOf" && n.Sign() <= 0 {
 		return true, invalidKeyword(path, key)
-	}
-	if strings.HasPrefix(key, "minL") || strings.HasPrefix(key, "maxL") || key == "minItems" || key == "maxItems" {
-		if n < 0 || float64(int64(n)) != n {
-			return true, invalidKeyword(path, key)
-		}
 	}
 	return true, nil
 }

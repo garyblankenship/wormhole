@@ -1,11 +1,11 @@
 package gemini
 
 import (
-	"encoding/json"
 	"fmt"
 	"strings"
 	"time"
 
+	"github.com/garyblankenship/wormhole/v4/internal/jsonvalue"
 	structured "github.com/garyblankenship/wormhole/v4/internal/structured"
 	providerTransform "github.com/garyblankenship/wormhole/v4/providers/internal/transform"
 	"github.com/garyblankenship/wormhole/v4/types"
@@ -112,8 +112,8 @@ func (g *Gemini) transformStructuredResponse(response *geminiTextResponse, schem
 	text := base.Text
 
 	// Parse JSON
-	var data any
-	if err := json.Unmarshal([]byte(text), &data); err != nil {
+	data, err := jsonvalue.Decode([]byte(text))
+	if err != nil {
 		return nil, g.RequestError("failed to parse structured response", err)
 	}
 

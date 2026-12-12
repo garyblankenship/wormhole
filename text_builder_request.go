@@ -4,9 +4,8 @@ import (
 	"github.com/garyblankenship/wormhole/v4/types"
 )
 
-// textIdempotencyRequest wraps a TextRequest with fallback routes for
-// idempotency key derivation, and delegates GetProviderOptions() so the
-// idempotency cache key can fold provider-specific options into the hash.
+// textIdempotencyRequest adds routing and tool policy to the request key.
+// Forward options and messages so the key includes fields omitted on the wire.
 type textIdempotencyRequest struct {
 	Request           *types.TextRequest `json:"request"`
 	FallbackModels    []string           `json:"fallback_models,omitempty"`
@@ -18,6 +17,10 @@ type textIdempotencyRequest struct {
 
 func (r textIdempotencyRequest) GetProviderOptions() map[string]any {
 	return r.Request.GetProviderOptions()
+}
+
+func (r textIdempotencyRequest) CacheMessageFields() ([]types.Message, string) {
+	return r.Request.Messages, r.Request.SystemPrompt
 }
 
 // TextRoute identifies a provider and model for a text generation attempt.

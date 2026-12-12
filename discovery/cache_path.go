@@ -2,8 +2,6 @@ package discovery
 
 import (
 	"errors"
-	"fmt"
-	"log"
 	"os"
 	"path/filepath"
 	"strings"
@@ -18,21 +16,13 @@ func expandPath(path string) (string, error) {
 	expanded := path
 	if strings.HasPrefix(path, "~/") {
 		home, err := os.UserHomeDir()
-		if err == nil {
-			expanded = filepath.Join(home, path[2:])
+		if err != nil {
+			return "", err
 		}
+		expanded = filepath.Join(home, path[2:])
 	}
 
-	validated, err := validateCachePath(expanded)
-	if err == nil {
-		return validated, nil
-	}
-	log.Printf("warning: invalid cache path %q: %v, using default", path, err)
-	validated, err = validateCachePath("./wormhole-cache.json")
-	if err != nil {
-		return "", fmt.Errorf("failed to validate default cache path: %w", err)
-	}
-	return validated, nil
+	return validateCachePath(expanded)
 }
 
 func validateCachePath(path string) (string, error) {

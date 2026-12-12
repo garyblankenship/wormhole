@@ -6,6 +6,7 @@ import (
 	"sort"
 	"strings"
 
+	"github.com/garyblankenship/wormhole/v4/internal/jsonvalue"
 	"github.com/garyblankenship/wormhole/v4/types"
 )
 
@@ -39,9 +40,16 @@ func schemaToMap(schema types.Schema) (map[string]any, error) {
 	if err != nil {
 		return nil, err
 	}
-	var m map[string]any
-	if err := json.Unmarshal(schemaBytes, &m); err != nil {
+	value, err := jsonvalue.Decode(schemaBytes)
+	if err != nil {
 		return nil, err
+	}
+	if value == nil {
+		return nil, nil
+	}
+	m, ok := value.(map[string]any)
+	if !ok {
+		return nil, fmt.Errorf("schema must be a JSON object")
 	}
 	return m, nil
 }

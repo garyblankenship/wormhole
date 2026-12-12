@@ -23,6 +23,29 @@ func NewTypedCacheMiddleware(config CacheConfig) *TypedCacheMiddleware {
 	return &TypedCacheMiddleware{config: config}
 }
 
+// IdempotencyScope partitions client replay by the same identity as storage.
+// An empty scope with ok=true preserves the key for uncoordinated caches.
+func (m *TypedCacheMiddleware) IdempotencyScope(ctx context.Context, request any) (scope string, ok bool) {
+	if m.config.Cache == nil || !m.config.CoordinateFills {
+		return "", true
+	}
+	if m.config.CacheableFunc != nil && !m.config.CacheableFunc(request) {
+		return "", false
+	}
+	return m.fillScope(ctx, request)
+}
+
+func (m *TypedCacheMiddleware) fillScope(ctx context.Context, request any) (string, bool) {
+	if m.config.FillIdentity == nil {
+		return "", false
+	}
+	identity := m.config.FillIdentity(ctx, request)
+	if identity == "" {
+		return "", false
+	}
+	return fmt.Sprintf("%x", sha256.Sum256([]byte(identity))), true
+}
+
 func typedCache[Req any, Resp any](m *TypedCacheMiddleware, operation string, ctx context.Context, request Req, next func(context.Context, Req) (Resp, error)) (Resp, error) {
 	if types.IsCachePrewarm(request) || m.config.Cache == nil || (m.config.CacheableFunc != nil && !m.config.CacheableFunc(request)) {
 		return next(ctx, request)
@@ -37,13 +60,14 @@ func typedCache[Req any, Resp any](m *TypedCacheMiddleware, operation string, ct
 	}
 	key = fmt.Sprintf("%s:%s:%s", operation, providerIdentity(ctx), key)
 	fillIdentity := ""
-	if m.config.CoordinateFills && m.config.FillIdentity != nil {
-		if identity := m.config.FillIdentity(ctx, request); identity != "" {
-			fillIdentity = fmt.Sprintf("%x", sha256.Sum256([]byte(identity)))
-			// The same isolation boundary must cover stored hits as well as
-			// in-flight sharing, including when the flight limit is full.
-			key = fmt.Sprintf("fill:%s:%s", fillIdentity, key)
+	if m.config.CoordinateFills {
+		var ok bool
+		fillIdentity, ok = m.fillScope(ctx, request)
+		if !ok {
+			return next(ctx, request)
 		}
+		// Scope stored hits even when the flight limit is full.
+		key = fmt.Sprintf("fill:%s:%s", fillIdentity, key)
 	}
 	if cached, ok := m.config.Cache.Get(key); ok {
 		if response, ok := clonedCacheResponse[Resp](cached); ok {

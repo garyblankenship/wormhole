@@ -1,6 +1,7 @@
 package discovery
 
 import (
+	"bytes"
 	"encoding/json"
 	"io"
 	"log"
@@ -10,7 +11,12 @@ import (
 	"time"
 )
 
+// maxProviderShardVerificationSize bounds shard persistence, loading, and
+// ownership verification. Larger files remain untouched and are never loaded.
 const maxProviderShardVerificationSize = 32 * 1024 * 1024
+
+// Legacy monoliths can contain multiple providers, but must remain bounded.
+const maxLegacyCacheSize = 64 * 1024 * 1024
 
 // Clear removes all cached entries
 func (c *ModelCache) Clear() {
@@ -18,6 +24,7 @@ func (c *ModelCache) Clear() {
 	defer c.muClosed.Unlock()
 
 	c.clearGen++
+	c.clearedAt = time.Now()
 
 	c.memoryMu.Lock()
 	for k := range c.memory {
@@ -26,13 +33,44 @@ func (c *ModelCache) Clear() {
 	c.memoryMu.Unlock()
 	if c.enableFileCache {
 		// Remove monolithic file for backward compatibility
-		if err := os.Remove(c.filePath); err != nil && !os.IsNotExist(err) {
-			// Log warning - file removal failed for unexpected reason
-			log.Printf("warning: failed to remove cache file %s: %v", c.filePath, err) // #nosec G304 - path validated via ValidatePath
+		if c.ownsLegacyFile() {
+			if err := os.Remove(c.filePath); err != nil && !os.IsNotExist(err) {
+				// Log warning - file removal failed for unexpected reason
+				log.Printf("warning: failed to remove cache file %s: %v", c.filePath, err) // #nosec G304 - path validated via ValidatePath
+			}
 		}
 		// Remove provider-specific files
 		c.clearProviderFiles()
 	}
+}
+
+// ownsLegacyFile requires the legacy format and rejects unknown or ambiguous data.
+func (c *ModelCache) ownsLegacyFile() bool {
+	info, err := os.Lstat(c.filePath)
+	if err != nil || !info.Mode().IsRegular() {
+		return false
+	}
+	data, err := readBoundedCacheFile(c.filePath, maxLegacyCacheSize)
+	if err != nil {
+		return false
+	}
+	var fileCache FileCache
+	decoder := json.NewDecoder(bytes.NewReader(data))
+	decoder.DisallowUnknownFields()
+	if decoder.Decode(&fileCache) != nil || fileCache.Version != "1" || fileCache.Updated.IsZero() || len(fileCache.Entries) == 0 {
+		return false
+	}
+	// Reject trailing values as well as entries whose identity is unclear.
+	var extra json.RawMessage
+	if decoder.Decode(&extra) != io.EOF {
+		return false
+	}
+	for provider, entry := range fileCache.Entries {
+		if provider == "" || entry == nil || entry.Timestamp.IsZero() || entry.Provider != provider || entry.Models == nil {
+			return false
+		}
+	}
+	return true
 }
 
 // clearProviderFiles removes only provider-specific cache files whose complete
@@ -78,26 +116,12 @@ func isProviderCacheFilename(name, base, ext string) bool {
 // whose embedded provider identity maps back to this exact current or legacy
 // filename. It deliberately treats malformed and ambiguous files as user data.
 func (c *ModelCache) ownsProviderShard(path string) bool {
-	file, err := os.Open(path) // #nosec G304 - path validated via ValidatePath
+	data, err := readCacheFile(path)
 	if err != nil {
 		return false
 	}
-	defer func() {
-		_ = file.Close()
-	}()
-
-	info, err := file.Stat()
-	if err != nil || !info.Mode().IsRegular() || info.Size() > maxProviderShardVerificationSize {
-		return false
-	}
-
 	var entry CacheEntry
-	decoder := json.NewDecoder(file)
-	if err := decoder.Decode(&entry); err != nil || entry.SchemaVersion != cacheSchemaVersion || entry.Provider == "" {
-		return false
-	}
-	var extra any
-	if err := decoder.Decode(&extra); err != io.EOF {
+	if err := json.Unmarshal(data, &entry); err != nil || entry.SchemaVersion != cacheSchemaVersion || entry.Provider == "" {
 		return false
 	}
 
@@ -171,6 +195,13 @@ func (c *ModelCache) cleanupExpired() {
 	for k, entry := range c.memory {
 		if !c.memoryEntryFresh(entry, now) {
 			delete(c.memory, k)
+		}
+	}
+	// Once the acquisition itself has expired, every older disk copy has
+	// expired too. No provider history is needed beyond that point.
+	for provider, acquired := range c.acquisitionFloor {
+		if now.Sub(acquired) > c.fileTTL {
+			delete(c.acquisitionFloor, provider)
 		}
 	}
 }

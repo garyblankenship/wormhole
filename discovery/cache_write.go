@@ -33,6 +33,9 @@ func (c *ModelCache) persistEntry(provider string, entry *CacheEntry) error {
 	if err != nil {
 		return fmt.Errorf("marshal cache entry: %w", err)
 	}
+	if len(data) > maxProviderShardVerificationSize {
+		return fmt.Errorf("cache entry exceeds %d bytes", maxProviderShardVerificationSize)
+	}
 	providerPath := c.getProviderFilePath(provider)
 	if err := os.MkdirAll(filepath.Dir(providerPath), 0750); err != nil {
 		return fmt.Errorf("create cache directory: %w", err)

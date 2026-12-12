@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"fmt"
 
+	"github.com/garyblankenship/wormhole/v4/internal/jsonvalue"
 	"github.com/garyblankenship/wormhole/v4/types"
 )
 
@@ -103,6 +104,11 @@ func PrepareTools(t types.TextRequest, schema types.Schema) (types.TextRequest, 
 }
 
 func schemaMap(schema types.Schema) (map[string]any, error) {
+	// Plain byte slices are JSON schemas too. Marshaling []byte directly
+	// would turn the schema into a base64 string before validation.
+	if raw, ok := schema.([]byte); ok {
+		schema = json.RawMessage(raw)
+	}
 	b, err := json.Marshal(schema)
 	if err != nil {
 		return nil, err
@@ -110,12 +116,12 @@ func schemaMap(schema types.Schema) (map[string]any, error) {
 	if len(b) > 10<<20 {
 		return nil, fmt.Errorf("structured schema exceeds size limit")
 	}
-	var m map[string]any
-	err = json.Unmarshal(b, &m)
+	value, err := jsonvalue.Decode(b)
 	if err != nil {
 		return nil, err
 	}
-	if m == nil {
+	m, ok := value.(map[string]any)
+	if !ok || m == nil {
 		return nil, fmt.Errorf("structured schema must be an object")
 	}
 	if err := checkDefinition(m); err != nil {
@@ -151,8 +157,8 @@ func Convert(r types.StructuredRequest, response *types.TextResponse) (*types.St
 		out.ToolCalls = types.CloneToolCalls(response.ToolCalls)
 		return out, nil
 	}
-	var data any
-	if err = json.Unmarshal([]byte(response.Text), &data); err != nil {
+	data, err := jsonvalue.Decode([]byte(response.Text))
+	if err != nil {
 		return nil, &ResponseError{original, err}
 	}
 	if err = Validate(r.Schema, data); err != nil {

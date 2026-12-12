@@ -28,7 +28,7 @@ func writeMigrationSource(t *testing.T, cache *ModelCache, provider, source stri
 		value = entry
 	case "monolithic":
 		path = cache.filePath
-		value = FileCache{Entries: map[string]*CacheEntry{provider: entry}}
+		value = FileCache{Version: "1", Updated: entry.Timestamp, Entries: map[string]*CacheEntry{provider: entry}}
 	default:
 		t.Fatalf("unknown migration source %q", source)
 	}

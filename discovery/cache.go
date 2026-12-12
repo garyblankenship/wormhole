@@ -16,46 +16,48 @@ import (
 
 // ModelCache implements 3-tier caching: memory -> file -> fallback
 type ModelCache struct {
-	memory          map[string]*CacheEntry // provider -> *CacheEntry
-	memoryMu        sync.RWMutex           // Protects memory map
-	filePath        string
-	memoryTTL       time.Duration
-	fileTTL         time.Duration
-	enableFileCache bool
-	fallback        map[string][]*types.ModelInfo
-	mu              sync.RWMutex             // Protects file operations
-	fileLocks       map[string]*sync.RWMutex // Per-provider file locks
-	fileLocksMu     sync.RWMutex             // Protects fileLocks map
-	writeShard      func(string, []byte) error
+	memory           map[string]*CacheEntry // provider -> *CacheEntry
+	acquisitionFloor map[string]time.Time   // protected by memoryMu; survives eviction
+	memoryMu         sync.RWMutex           // Protects memory map
+	filePath         string
+	memoryTTL        time.Duration
+	fileTTL          time.Duration
+	enableFileCache  bool
+	fallback         map[string][]*types.ModelInfo
+	mu               sync.RWMutex             // Protects file operations
+	fileLocks        map[string]*sync.RWMutex // Per-provider file locks
+	fileLocksMu      sync.RWMutex             // Protects fileLocks map
+	writeShard       func(string, []byte) error
 
 	// Goroutine lifecycle management
-	stopCh   chan struct{}
-	wg       sync.WaitGroup
-	stopOnce sync.Once
-	muClosed sync.RWMutex // serializes Set, Get, and migration admission with Clear and Close
-	closed   bool         // set only by Close(); prevents later persistent saves and migrations
-	clearGen uint64       // incremented by Clear(); invalidates migrations not yet admitted
+	stopCh    chan struct{}
+	wg        sync.WaitGroup
+	stopOnce  sync.Once
+	muClosed  sync.RWMutex // serializes Set, Get, and migration admission with Clear and Close
+	closed    bool         // set only by Close(); prevents later persistent saves and migrations
+	clearGen  uint64       // incremented by Clear(); invalidates migrations not yet admitted
+	clearedAt time.Time    // ignore older entries in files Clear cannot safely remove
 }
 
 // NewModelCache creates a new model cache
 func NewModelCache(config DiscoveryConfig) *ModelCache {
 	filePath, err := expandPath(config.FileCachePath)
-	if err != nil {
-		// Log error and use default path
-		log.Printf("warning: failed to expand cache path %q: %v, using default", config.FileCachePath, err)
-		filePath = "./wormhole-cache.json"
+	if err != nil && config.EnableFileCache {
+		log.Printf("warning: disabling file cache: invalid path %q: %v", config.FileCachePath, err)
+		config.EnableFileCache = false
 	}
 
 	return &ModelCache{
-		memory:          make(map[string]*CacheEntry),
-		filePath:        filePath,
-		memoryTTL:       config.CacheTTL,
-		fileTTL:         config.FileCacheTTL,
-		enableFileCache: config.EnableFileCache,
-		fallback:        getFallbackModels(),
-		fileLocks:       make(map[string]*sync.RWMutex),
-		writeShard:      writeShardAtomic,
-		stopCh:          make(chan struct{}),
+		memory:           make(map[string]*CacheEntry),
+		acquisitionFloor: make(map[string]time.Time),
+		filePath:         filePath,
+		memoryTTL:        config.CacheTTL,
+		fileTTL:          config.FileCacheTTL,
+		enableFileCache:  config.EnableFileCache,
+		fallback:         getFallbackModels(),
+		fileLocks:        make(map[string]*sync.RWMutex),
+		writeShard:       writeShardAtomic,
+		stopCh:           make(chan struct{}),
 	}
 }
 
@@ -148,6 +150,10 @@ func (c *ModelCache) migrateToShardedLifecycleHeld(provider string, entry *Cache
 	lock := c.getProviderLock(provider)
 	lock.Lock()
 	defer lock.Unlock()
+
+	if !c.entryMeetsFloor(provider, entry) {
+		return
+	}
 
 	// Check if provider-specific file already exists (race condition)
 	providerPath := c.getProviderFilePath(provider)

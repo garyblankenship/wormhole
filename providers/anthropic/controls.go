@@ -3,6 +3,7 @@ package anthropic
 import (
 	"encoding/json"
 
+	"github.com/garyblankenship/wormhole/v4/internal/jsonvalue"
 	"github.com/garyblankenship/wormhole/v4/types"
 )
 
@@ -42,7 +43,7 @@ func (p *Provider) addResponseFormat(payload map[string]any, format any) error {
 	var value struct {
 		Type       string `json:"type"`
 		JSONSchema struct {
-			Schema any `json:"schema"`
+			Schema json.RawMessage `json:"schema"`
 		} `json:"json_schema"`
 	}
 	if err = json.Unmarshal(data, &value); err != nil {
@@ -51,11 +52,18 @@ func (p *Provider) addResponseFormat(payload map[string]any, format any) error {
 	if value.Type != "json_schema" || value.JSONSchema.Schema == nil {
 		return p.ValidationError("Anthropic structured output requires a JSON schema")
 	}
+	schema, err := jsonvalue.Decode(value.JSONSchema.Schema)
+	if err != nil {
+		return p.ValidationError("invalid response format")
+	}
+	if schema == nil {
+		return p.ValidationError("Anthropic structured output requires a JSON schema")
+	}
 	output, _ := payload["output_config"].(map[string]any)
 	if output == nil {
 		output = make(map[string]any)
 	}
-	output["format"] = map[string]any{"type": "json_schema", "schema": value.JSONSchema.Schema}
+	output["format"] = map[string]any{"type": "json_schema", "schema": schema}
 	payload["output_config"] = output
 	return nil
 }

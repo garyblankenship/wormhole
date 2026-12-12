@@ -88,7 +88,15 @@ func TestModelCacheClearRemovesOnlyOwnedShards(t *testing.T) {
 		Timestamp:     time.Now(),
 		Provider:      "legacy/provider",
 	})
-	require.NoError(t, os.WriteFile(cache.filePath, []byte(`{"entries":{}}`), 0o600))
+	now := time.Now()
+	monolith, err := json.Marshal(FileCache{
+		Version: "1", Updated: now,
+		Entries: map[string]*CacheEntry{
+			"current": {Provider: "current", Timestamp: now, Models: testModels("current")},
+		},
+	})
+	require.NoError(t, err)
+	require.NoError(t, os.WriteFile(cache.filePath, monolith, 0o600))
 
 	dir := filepath.Dir(cache.filePath)
 	backup := filepath.Join(dir, "models-backup.json")
@@ -528,8 +536,8 @@ func TestModelCacheStartCleanupCloseAndExpandPath(t *testing.T) {
 	})
 
 	validated, err := expandPath("../bad")
-	require.NoError(t, err)
-	assert.Equal(t, "wormhole-cache.json", filepath.Base(validated))
+	require.Error(t, err)
+	assert.Empty(t, validated)
 
 	homePath, err := expandPath("~/.wormhole/test-models.json")
 	require.NoError(t, err)
