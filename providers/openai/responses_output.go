@@ -89,9 +89,6 @@ func responseFunctionCallToToolCall(item responsesOutputItem) types.ToolCall {
 }
 
 func responsesFinishReason(response *responsesResponse, toolCalls []types.ToolCall) types.FinishReason {
-	if len(toolCalls) > 0 {
-		return types.FinishReasonToolCalls
-	}
 	if response.IncompleteDetails != nil {
 		switch response.IncompleteDetails.Reason {
 		case "max_output_tokens":
@@ -99,6 +96,18 @@ func responsesFinishReason(response *responsesResponse, toolCalls []types.ToolCa
 		case "content_filter":
 			return types.FinishReasonContentFilter
 		}
+		return types.FinishReasonIncomplete
+	}
+	if response.Status == "incomplete" {
+		return types.FinishReasonIncomplete
+	}
+	if len(toolCalls) > 0 {
+		for _, item := range response.Output {
+			if item.Type == responsesItemFunctionCall && (item.Status == "incomplete" || item.Status == "in_progress") {
+				return types.FinishReasonIncomplete
+			}
+		}
+		return types.FinishReasonToolCalls
 	}
 	return types.FinishReasonStop
 }
@@ -177,7 +186,14 @@ func (p *Provider) parseResponsesStreamChunkWithState(data []byte, state *respon
 		}, nil
 	case responsesEventCompleted, responsesEventIncomplete:
 		if event.Response == nil {
+			if event.Type == responsesEventIncomplete {
+				reason := types.FinishReasonIncomplete
+				return &types.TextChunk{FinishReason: &reason}, nil
+			}
 			return nil, nil
+		}
+		if event.Type == responsesEventIncomplete {
+			event.Response.Status = "incomplete"
 		}
 		// The terminal response is a complete snapshot, using IDs assigned
 		// by prior additions even when traversal order differs.

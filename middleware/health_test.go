@@ -7,6 +7,7 @@ import (
 	"sync"
 	"sync/atomic"
 	"testing"
+	"testing/synctest"
 	"time"
 )
 
@@ -84,4 +85,30 @@ func TestHealthCheckerUsesOneCallbackPerSweep(t *testing.T) {
 
 	checker.SetCheckFunction(nil)
 	checker.checkAll(providers)
+}
+
+func TestHealthCheckerStartSnapshotsProviders(t *testing.T) {
+	t.Parallel()
+	synctest.Test(t, func(t *testing.T) {
+		checker := NewHealthChecker(time.Hour)
+		t.Cleanup(checker.Stop)
+		checked := make(chan string, 2)
+		checker.SetCheckFunction(func(_ context.Context, provider string) error {
+			checked <- provider
+			return nil
+		})
+		providers := []string{"original"}
+		checker.Start(providers)
+		if got := <-checked; got != "original" {
+			t.Fatalf("initial provider = %q", got)
+		}
+		synctest.Wait()
+		providers[0] = "changed by caller"
+		time.Sleep(time.Hour)
+		if got := <-checked; got != "original" {
+			t.Fatalf("periodic provider = %q, want original snapshot", got)
+		}
+		checker.Stop()
+		synctest.Wait()
+	})
 }

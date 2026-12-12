@@ -114,6 +114,33 @@ func TestCacheClose(t *testing.T) {
 	}
 }
 
+func TestCacheDistinguishesProviderToolResults(t *testing.T) {
+	t.Parallel()
+	cache := NewMemoryCache(8)
+	t.Cleanup(func() { _ = cache.Close() })
+	config := CacheConfig{Cache: cache, TTL: time.Hour}
+	calls := 0
+	handler := NewTypedCacheMiddleware(config).ApplyText(func(_ context.Context, req types.TextRequest) (*types.TextResponse, error) {
+		calls++
+		result := req.Messages[0].(*types.ToolResultMessage)
+		return &types.TextResponse{Text: result.FunctionName + "/" + result.Error}, nil
+	})
+	for _, tc := range []struct{ function, failure string }{
+		{"lookup", ""}, {"lookup", "failed"}, {"lookup", "timeout"}, {"other", ""}, {"lookup", ""},
+	} {
+		result := types.NewToolResultMessage("call-1", "same").WithError(tc.failure)
+		result.FunctionName = tc.function
+		req := types.TextRequest{Messages: []types.Message{result}}
+		got, err := handler(t.Context(), req)
+		if err != nil || got == nil || got.Text != tc.function+"/"+tc.failure {
+			t.Fatalf("tool result %+v returned %#v, err = %v", tc, got, err)
+		}
+	}
+	if calls != 4 {
+		t.Fatalf("provider calls = %d, want 4", calls)
+	}
+}
+
 func TestDefaultCacheKeyGenerator(t *testing.T) {
 	t.Parallel()
 	type request struct {

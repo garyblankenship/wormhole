@@ -89,6 +89,48 @@ func TestCacheFillIdentityAlsoIsolatesStoredResponses(t *testing.T) {
 	}
 }
 
+func TestCacheFillWithoutIdentityBypassesStoredResponses(t *testing.T) {
+	t.Parallel()
+	for _, tc := range []struct {
+		name     string
+		identity func(context.Context, any) string
+	}{
+		{"missing", nil},
+		{"empty", func(context.Context, any) string { return "" }},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			cache := NewMemoryCache(4)
+			t.Cleanup(func() { _ = cache.Close() })
+			config := fillConfig(cache)
+			config.FillIdentity = tc.identity
+			calls := 0
+			unknown := NewTypedCacheMiddleware(config).ApplyText(func(context.Context, types.TextRequest) (*types.TextResponse, error) {
+				calls++
+				return &types.TextResponse{Text: "private"}, nil
+			})
+			config.CoordinateFills = false
+			ordinary := NewTypedCacheMiddleware(config).ApplyText(func(context.Context, types.TextRequest) (*types.TextResponse, error) {
+				return &types.TextResponse{Text: "ordinary"}, nil
+			})
+			request := testTextRequest("same")
+			// The first call must not populate an unscoped cache entry.
+			// Subsequent calls must also bypass entries stored by other users.
+			for _, step := range []struct {
+				handler types.TextHandler
+				want    string
+			}{{unknown, "private"}, {ordinary, "ordinary"}, {unknown, "private"}, {unknown, "private"}} {
+				got, err := step.handler(t.Context(), request)
+				if err != nil || got == nil || got.Text != step.want {
+					t.Fatalf("response = %#v, err = %v, want %q", got, err, step.want)
+				}
+			}
+			if calls != 3 {
+				t.Fatalf("unknown identity executed %d times, want 3", calls)
+			}
+		})
+	}
+}
+
 func TestCacheFillCanceledFollowerDoesNotCancelLeader(t *testing.T) {
 	t.Parallel()
 	cache := NewMemoryCache(4)

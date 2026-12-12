@@ -112,7 +112,10 @@ func (s *DiscoveryService) StartBackgroundRefresh(ctx context.Context) {
 			for {
 				select {
 				case <-ticker.C:
-					// Refresh all providers (errors logged but not returned in background)
+					// A queued tick can win the select after cancellation.
+					if ctx.Err() != nil || s.ctx.Err() != nil {
+						return
+					}
 					_ = s.RefreshModels(ctx)
 				case <-s.stopCh:
 					return

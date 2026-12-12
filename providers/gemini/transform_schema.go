@@ -8,7 +8,7 @@ import (
 )
 
 // normalizeSchemaMap rewrites JSON Schema union types into Gemini-compatible form,
-// in place and recursively. Gemini/Vertex reject an array-valued `type`:
+// recursively on a detached copy. Gemini/Vertex reject an array-valued `type`:
 //
 //	["T","null"]   -> {type:"T", nullable:true}
 //	["A","B",...]  -> {anyOf:[{type:"A"},{type:"B"},...] } (+ nullable:true if "null" present)
@@ -130,21 +130,21 @@ func typeStringList(v any) ([]string, bool) {
 
 // schemaToMap recursively converts schema to map
 func (g *Gemini) schemaToMap(schema types.Schema) map[string]any {
-	if schemaMap, ok := schema.(map[string]any); ok {
-		return normalizeSchemaMap(schemaMap)
-	}
-	// Handle raw JSON bytes and json.RawMessage
-	switch raw := schema.(type) {
+	var raw []byte
+	switch v := schema.(type) {
+	case map[string]any:
+		return normalizeSchemaMap(v)
 	case []byte:
-		if value, err := jsonvalue.Decode(raw); err == nil {
-			if result, ok := value.(map[string]any); ok {
-				return normalizeSchemaMap(result)
-			}
-		}
+		raw = v
 	case json.RawMessage:
+		raw = v
+	}
+	if len(raw) > 0 {
 		if value, err := jsonvalue.Decode(raw); err == nil {
 			if result, ok := value.(map[string]any); ok {
-				return normalizeSchemaMap(result)
+				// The decoder owns this tree, so no defensive copy is needed.
+				normalizeSchemaMapInPlace(result)
+				return result
 			}
 		}
 	}

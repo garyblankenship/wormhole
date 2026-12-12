@@ -2,9 +2,9 @@ package gemini
 
 import (
 	"encoding/base64"
-	"encoding/json"
 	"strings"
 
+	"github.com/garyblankenship/wormhole/v4/internal/jsonvalue"
 	"github.com/garyblankenship/wormhole/v4/types"
 )
 
@@ -211,8 +211,8 @@ func (g *Gemini) transformMessageToParts(msg types.Message, model string) ([]map
 			// Content is often already a JSON string; parse it so Gemini receives a
 			// structured object under response.result instead of a re-escaped string.
 			// Non-JSON content (plain text, empty) passes through verbatim as before.
-			var result any
-			if err := json.Unmarshal([]byte(m.Content), &result); err != nil {
+			result, err := jsonvalue.Decode([]byte(m.Content))
+			if err != nil {
 				result = m.Content
 			}
 			response["result"] = result

@@ -15,8 +15,15 @@ const (
 	FinishReasonLength        FinishReason = "length"
 	FinishReasonToolCalls     FinishReason = "tool_calls"
 	FinishReasonContentFilter FinishReason = "content_filter"
-	FinishReasonOther         FinishReason = "other"
+	// FinishReasonIncomplete indicates an explicitly incomplete turn without a known cause.
+	FinishReasonIncomplete FinishReason = "incomplete"
+	FinishReasonOther      FinishReason = "other"
 )
+
+// IsIncomplete reports whether the provider explicitly ended the turn early.
+func (r FinishReason) IsIncomplete() bool {
+	return r == FinishReasonLength || r == FinishReasonContentFilter || r == FinishReasonIncomplete
+}
 
 // Usage represents token usage information
 type Usage struct {
@@ -101,11 +108,13 @@ type StructuredResponse struct {
 	Citations        []Citation        `json:"citations,omitempty"`
 	ID               string            `json:"id"`
 	Model            string            `json:"model"`
-	Data             any               `json:"data"`
-	Raw              string            `json:"raw,omitempty"`
-	Usage            *Usage            `json:"usage,omitempty"`
-	Created          time.Time         `json:"created"`
-	Metadata         map[string]any    `json:"metadata,omitempty"`
+	// Data uses float64 for ordinary JSON numbers and json.Number for values
+	// whose precision would otherwise be lost, including large integer IDs.
+	Data     any            `json:"data"`
+	Raw      string         `json:"raw,omitempty"`
+	Usage    *Usage         `json:"usage,omitempty"`
+	Created  time.Time      `json:"created"`
+	Metadata map[string]any `json:"metadata,omitempty"`
 }
 
 // Content returns the parsed data from the response.

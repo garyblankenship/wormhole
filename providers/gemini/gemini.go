@@ -7,7 +7,6 @@ import (
 
 	structured "github.com/garyblankenship/wormhole/v4/internal/structured"
 	"github.com/garyblankenship/wormhole/v4/providers"
-	transform "github.com/garyblankenship/wormhole/v4/providers/internal/transform"
 	"github.com/garyblankenship/wormhole/v4/types"
 )
 
@@ -18,8 +17,7 @@ const (
 // Gemini provider implementation
 type Gemini struct {
 	*providers.BaseProvider
-	requestBuilder       *providers.RequestBuilder
-	streamingTransformer *transform.StreamingTransformer
+	requestBuilder *providers.RequestBuilder
 }
 
 var _ types.Provider = (*Gemini)(nil)
@@ -47,9 +45,8 @@ func New(apiKey string, config types.ProviderConfig) *Gemini {
 	}
 
 	return &Gemini{
-		BaseProvider:         providers.NewBaseProviderWithAuth("gemini", config, nil, authStrategy, nil),
-		requestBuilder:       providers.NewRequestBuilder(),
-		streamingTransformer: nil,
+		BaseProvider:   providers.NewBaseProviderWithAuth("gemini", config, nil, authStrategy, nil),
+		requestBuilder: providers.NewRequestBuilder(),
 	}
 }
 

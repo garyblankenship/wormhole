@@ -50,6 +50,8 @@ func (hc *HealthChecker) SetCheckFunction(fn func(ctx context.Context, provider 
 
 // Start begins health checking
 func (hc *HealthChecker) Start(providers []string) {
+	// Background sweeps own their provider list after Start returns.
+	providers = append([]string(nil), providers...)
 	// Initialize status for each provider
 	hc.mu.Lock()
 	for _, provider := range providers {

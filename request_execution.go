@@ -31,7 +31,6 @@ type idempotencyEntry struct {
 	state     idempotencyState
 	expiresAt time.Time
 	payload   []byte
-	value     any
 	err       error
 	cacheKey  string
 	orderElem *list.Element
@@ -89,11 +88,10 @@ func executeTrackedRequest[T any](ctx context.Context, p *Wormhole, operation st
 		}
 		entry.err = cloneToolRunError(err)
 		if err == nil {
-			entry.value = result
+			// Never store the owner's response. If it cannot be serialized, keep
+			// the completed entry so duplicates fail without repeating the effect.
 			if payload, marshalErr := json.Marshal(result); marshalErr == nil {
 				entry.payload = payload
-			} else if text, ok := any(result).(*types.TextResponse); ok {
-				entry.value = types.CloneTextResponse(text)
 			}
 		}
 		if err == nil || handlerStarted {
@@ -159,17 +157,7 @@ func cachedIdempotentValue[T any](entry *idempotencyEntry) (T, error) {
 			return cloned, nil
 		}
 	}
-	if entry.value != nil {
-		if text, ok := entry.value.(*types.TextResponse); ok {
-			if value, ok := any(types.CloneTextResponse(text)).(T); ok {
-				return value, nil
-			}
-		}
-		if value, ok := entry.value.(T); ok {
-			return value, nil
-		}
-	}
-	return zero, fmt.Errorf("cached idempotent response type mismatch")
+	return zero, fmt.Errorf("idempotent response cannot be safely replayed")
 }
 
 func (p *Wormhole) hasIdempotency() bool {

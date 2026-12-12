@@ -285,3 +285,71 @@ func TestAuditToolCancellationPreservesEffectFence(t *testing.T) {
 		t.Fatalf("executions = %d", executions.Load())
 	}
 }
+
+func TestAuditToolIncompleteTurnsStopBeforeDispatch(t *testing.T) {
+	for _, reason := range []types.FinishReason{types.FinishReasonLength, types.FinishReasonContentFilter, types.FinishReasonIncomplete} {
+		t.Run(string(reason), func(t *testing.T) {
+			var requests, executions atomic.Int32
+			client := auditToolClient(t, func(context.Context, types.TextRequest) (*types.TextResponse, error) {
+				requests.Add(1)
+				return &types.TextResponse{FinishReason: reason, ToolCalls: []types.ToolCall{auditToolCall("run")}}, nil
+			})
+			client.RegisterTool("run", "", nil, func(context.Context, map[string]any) (any, error) {
+				executions.Add(1)
+				return "done", nil
+			})
+			resp, err := client.Text().Model("model").Prompt("go").WithToolsEnabled().Generate(context.Background())
+			if err != nil || resp == nil || resp.FinishReason != reason || len(resp.ToolCalls) != 1 {
+				t.Fatalf("text response = %#v, error = %v", resp, err)
+			}
+			result, err := client.Agent().Model("model").Run(context.Background(), "go")
+			if err != nil || result == nil || result.Response.FinishReason != reason || len(result.Response.ToolCalls) != 1 ||
+				len(result.Steps) != 1 || !result.Steps[0].Done || len(result.Steps[0].ToolResults) != 0 {
+				t.Fatalf("agent result = %#v, error = %v", result, err)
+			}
+			if requests.Load() != 2 || executions.Load() != 0 {
+				t.Fatalf("requests = %d, executions = %d", requests.Load(), executions.Load())
+			}
+		})
+	}
+}
+
+func TestAuditToolChoiceRejectsWholeBatch(t *testing.T) {
+	for _, choice := range []types.ToolChoice{{Type: types.ToolChoiceTypeNone}, {Type: types.ToolChoiceTypeSpecific, ToolName: "allowed"}} {
+		t.Run(string(choice.Type), func(t *testing.T) {
+			var executions atomic.Int32
+			client := auditToolClient(t, func(context.Context, types.TextRequest) (*types.TextResponse, error) {
+				return &types.TextResponse{ToolCalls: []types.ToolCall{auditToolCall("allowed"), auditToolCall("other")}}, nil
+			})
+			for _, name := range []string{"allowed", "other"} {
+				client.RegisterTool(name, "", nil, func(context.Context, map[string]any) (any, error) {
+					executions.Add(1)
+					return "done", nil
+				})
+			}
+			_, err := client.Text().Model("model").Prompt("go").WithToolsEnabled().ToolChoice(choice).Generate(context.Background())
+			if err == nil || !strings.Contains(err.Error(), "was not offered") || executions.Load() != 0 {
+				t.Fatalf("error = %v, executions = %d", err, executions.Load())
+			}
+		})
+	}
+}
+
+func TestAuditToolChoiceAllowsMatchingCall(t *testing.T) {
+	var executions atomic.Int32
+	client := auditToolClient(t, func(context.Context, types.TextRequest) (*types.TextResponse, error) {
+		if executions.Load() != 0 {
+			return &types.TextResponse{Text: "done"}, nil
+		}
+		return &types.TextResponse{ToolCalls: []types.ToolCall{auditToolCall("allowed")}}, nil
+	})
+	client.RegisterTool("allowed", "", nil, func(context.Context, map[string]any) (any, error) {
+		executions.Add(1)
+		return "done", nil
+	})
+	choice := types.ToolChoice{Type: types.ToolChoiceTypeSpecific, ToolName: "allowed"}
+	resp, err := client.Text().Model("model").Prompt("go").WithToolsEnabled().ToolChoice(choice).Generate(context.Background())
+	if err != nil || resp.Text != "done" || executions.Load() != 1 {
+		t.Fatalf("response = %#v, error = %v, executions = %d", resp, err, executions.Load())
+	}
+}

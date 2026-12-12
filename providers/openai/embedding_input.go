@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"strconv"
 
+	"github.com/garyblankenship/wormhole/v4/internal/embeddingbatch"
 	"github.com/garyblankenship/wormhole/v4/types"
 )
 
@@ -17,6 +18,13 @@ func (p *Provider) EmbeddingInputCount(request types.EmbeddingsRequest) (int, er
 		return len(request.Input), nil
 	}
 	return embeddingInputCount(input)
+}
+
+// ValidateEmbeddingBatchInput rejects effective wire input overrides whose
+// vectors cannot be mapped to the caller's sub-batch. Embedded OpenAI-compatible
+// adapters inherit this guard alongside their input override semantics.
+func (p *Provider) ValidateEmbeddingBatchInput(request types.EmbeddingsRequest) error {
+	return embeddingbatch.ValidateOptions(p.Config.MergedProviderOptions(request.Model, request.ProviderOptions))
 }
 
 func embeddingInputCount(input any) (int, error) {

@@ -266,8 +266,7 @@ func TestToolExecutor_BuildToolResultMessages(t *testing.T) {
 	assert.Contains(t, messages[1].Content, "failed")
 }
 
-// TestToolLoopResultSerializationCount checks executor reuse of validated JSON
-// while the agent loop retains its independent continuation serialization.
+// Both loops must send the exact JSON validated during tool execution.
 func TestToolLoopResultSerializationCount(t *testing.T) {
 	t.Parallel()
 
@@ -295,7 +294,7 @@ func TestToolLoopResultSerializationCount(t *testing.T) {
 		require.Len(t, provider.requests, 2)
 		message, ok := provider.requests[1].Messages[2].(*types.ToolResultMessage)
 		require.True(t, ok)
-		assert.Contains(t, message.Content, "serialized-1")
+		assert.Equal(t, `{"value":"serialized-1"}`, message.Content)
 	})
 
 	t.Run("agent loop", func(t *testing.T) {
@@ -317,13 +316,13 @@ func TestToolLoopResultSerializationCount(t *testing.T) {
 		if err != nil {
 			t.Fatalf("agent Run: %v", err)
 		}
-		if got := result.calls.Load(); got != 2 {
-			t.Fatalf("agent loop result marshal calls = %d, want 2", got)
+		if got := result.calls.Load(); got != 1 {
+			t.Fatalf("agent loop result marshal calls = %d, want 1", got)
 		}
 		require.Len(t, provider.requests, 2)
 		message, ok := provider.requests[1].Messages[2].(*types.ToolResultMessage)
 		require.True(t, ok)
-		assert.Contains(t, message.Content, "serialized-2")
+		assert.Equal(t, `{"value":"serialized-1"}`, message.Content)
 	})
 }
 

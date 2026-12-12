@@ -3,6 +3,7 @@ package server
 import (
 	"encoding/json"
 	"fmt"
+	"io"
 	"strings"
 
 	"github.com/garyblankenship/wormhole/v4/types"
@@ -87,8 +88,13 @@ func toWormholeToolCalls(in []ChatToolCall) ([]types.ToolCall, error) {
 			rawArguments = "{}"
 		}
 		var args map[string]any
-		if err := json.Unmarshal([]byte(rawArguments), &args); err != nil {
+		decoder := json.NewDecoder(strings.NewReader(rawArguments))
+		decoder.UseNumber()
+		if err := decoder.Decode(&args); err != nil {
 			return nil, fmt.Errorf("assistant tool call %q arguments must be a JSON object: %w", c.Function.Name, err)
+		}
+		if decoder.Decode(&struct{}{}) != io.EOF {
+			return nil, fmt.Errorf("assistant tool call %q arguments must be a single JSON object", c.Function.Name)
 		}
 		if args == nil {
 			return nil, fmt.Errorf("assistant tool call %q arguments must be a JSON object", c.Function.Name)

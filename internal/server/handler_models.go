@@ -1,6 +1,7 @@
 package server
 
 import (
+	"bytes"
 	"encoding/json"
 	"errors"
 	"fmt"
@@ -87,6 +88,14 @@ func decodeRequestBody(w http.ResponseWriter, r *http.Request, dst any) error {
 		return errors.New("request body must contain a single JSON value")
 	}
 	return nil
+}
+
+// decodePreciseJSON preserves numeric literals in the few raw JSON fields
+// whose values must survive translation, without changing other consumers.
+func decodePreciseJSON(data []byte, dst any) error {
+	decoder := json.NewDecoder(bytes.NewReader(data))
+	decoder.UseNumber()
+	return decoder.Decode(dst)
 }
 
 func writeJSON(w http.ResponseWriter, status int, v any) {

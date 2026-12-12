@@ -87,6 +87,42 @@ func TestIdempotencyKeyIncludesProviderOptionsForEveryTypedRequest(t *testing.T)
 	}
 }
 
+func TestIdempotencyDistinguishesToolHistoryAndBypassesIncompleteKeys(t *testing.T) {
+	t.Parallel()
+	client := New(WithIdempotencyKey("history"), WithDiscovery(false))
+	t.Cleanup(func() { _ = client.Shutdown(context.Background()) })
+	for _, operation := range []string{"text", "structured"} {
+		calls := 0
+		run := func(messages []types.Message, options map[string]any, want int) {
+			t.Helper()
+			base := types.BaseRequest{ProviderOptions: options}
+			var request any = &types.StructuredRequest{BaseRequest: base, Messages: messages}
+			if operation == "text" {
+				request = textIdempotencyRequest{Request: &types.TextRequest{BaseRequest: base, Messages: messages}}
+			}
+			got, err := executeTrackedRequest(t.Context(), client, operation, request, func(context.Context) (int, error) {
+				calls++
+				return calls, nil
+			})
+			if err != nil || got != want {
+				t.Fatalf("%s replay = %d, err = %v, want %d", operation, got, err, want)
+			}
+		}
+		left := types.NewToolResultMessage("call-1", "same")
+		right := types.NewToolResultMessage("call-2", "same")
+		messages := []types.Message{left, right}
+		run(messages, nil, 1)
+		left.Error = "failed"
+		run(messages, nil, 2)
+		left.Error, right.Error = "", "failed"
+		run(messages, nil, 3)
+		right.FunctionName = "lookup"
+		run(messages, nil, 4)
+		run(messages, map[string]any{"bad": make(chan int)}, 5)
+		run(messages, nil, 4)
+	}
+}
+
 func TestIdempotencyAllInFlightCapacityRejectsBeforeExecution(t *testing.T) {
 	t.Parallel()
 

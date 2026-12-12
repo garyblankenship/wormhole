@@ -164,7 +164,7 @@ func (p *proxy) applyChatResponseFormat(w http.ResponseWriter, builder *wormhole
 		return builder, false
 	}
 	var rf map[string]any
-	if err := json.Unmarshal(req.ResponseFormat, &rf); err != nil {
+	if err := decodePreciseJSON(req.ResponseFormat, &rf); err != nil {
 		writeError(w, http.StatusBadRequest, "invalid_request_error",
 			"invalid response_format: "+err.Error(), "invalid_request_error")
 		return builder, false

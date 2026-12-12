@@ -8,7 +8,6 @@ import (
 	structured "github.com/garyblankenship/wormhole/v4/internal/structured"
 	"github.com/garyblankenship/wormhole/v4/providers"
 	providerstream "github.com/garyblankenship/wormhole/v4/providers/internal/stream"
-	transform "github.com/garyblankenship/wormhole/v4/providers/internal/transform"
 	"github.com/garyblankenship/wormhole/v4/types"
 )
 
@@ -17,8 +16,7 @@ const defaultBaseURL = "https://api.anthropic.com/v1"
 // Provider implements the Anthropic provider
 type Provider struct {
 	*providers.BaseProvider
-	requestBuilder       *providers.RequestBuilder
-	streamingTransformer *transform.StreamingTransformer
+	requestBuilder *providers.RequestBuilder
 }
 
 var _ types.Provider = (*Provider)(nil)
@@ -33,9 +31,8 @@ func New(config types.ProviderConfig) *Provider {
 	authStrategy := factory.CreateAuthStrategy("anthropic", config)
 
 	return &Provider{
-		BaseProvider:         providers.NewBaseProviderWithAuth("anthropic", config, nil, authStrategy, nil),
-		requestBuilder:       providers.NewRequestBuilder(),
-		streamingTransformer: transform.NewAnthropicStreamingTransformer(),
+		BaseProvider:   providers.NewBaseProviderWithAuth("anthropic", config, nil, authStrategy, nil),
+		requestBuilder: providers.NewRequestBuilder(),
 	}
 }
 

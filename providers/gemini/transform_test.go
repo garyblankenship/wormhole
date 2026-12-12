@@ -2,6 +2,7 @@ package gemini
 
 import (
 	"encoding/base64"
+	"encoding/json"
 	"strings"
 	"testing"
 
@@ -79,6 +80,15 @@ func TestGeminiProvider_MessageTransformations(t *testing.T) {
 func TestToolResultStructuredJSONNotDoubleEncoded(t *testing.T) {
 	t.Parallel()
 	provider := New("test-key", types.NewProviderConfig("test-key"))
+
+	t.Run("large integer stays exact on the wire", func(t *testing.T) {
+		msg := types.NewToolResultMessage("call_1", `{"id":9007199254740993}`)
+		parts, err := provider.transformMessageToParts(msg, "")
+		assert.NoError(t, err)
+		wire, err := json.Marshal(parts)
+		assert.NoError(t, err)
+		assert.Contains(t, string(wire), `"result":{"id":9007199254740993}`)
+	})
 
 	t.Run("structured JSON content", func(t *testing.T) {
 		t.Parallel()

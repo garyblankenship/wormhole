@@ -36,7 +36,7 @@ func (b *EmbeddingsRequestBuilder) Generate(ctx context.Context) (*types.Embeddi
 	}
 
 	response, err := executeTrackedRequest(ctx, b.getWormhole(), b.idempotencyScope("embeddings.generate"), request, func(ctx context.Context) (*types.EmbeddingsResponse, error) {
-		return b.executeEmbeddings(ctx, request)
+		return b.executeEmbeddingsRequest(ctx, request, false)
 	})
 	if err != nil {
 		return nil, err
@@ -47,7 +47,8 @@ func (b *EmbeddingsRequestBuilder) Generate(ctx context.Context) (*types.Embeddi
 // GenerateBatched executes the embeddings request in sub-batches and returns
 // embeddings in the same order as the caller's input slice. Each provider
 // response must contain exactly one embedding per input and every embedding
-// Index must refer to an item in that sub-batch.
+// Index must refer to an item in that sub-batch. Provider option input overrides
+// are rejected because they cannot be mapped to the caller's input slice.
 func (b *EmbeddingsRequestBuilder) GenerateBatched(ctx context.Context, batchSize int) (*types.EmbeddingsResponse, error) {
 	if b.request == nil {
 		return nil, types.NewValidationError("request", "already_used", nil, "builder already used; create a new builder for each request")
@@ -88,7 +89,7 @@ func (b *EmbeddingsRequestBuilder) GenerateBatched(ctx context.Context, batchSiz
 			batchRequest := cloneEmbeddingsRequestMetadata(request)
 			batchRequest.Input = append([]string(nil), request.Input[start:end]...)
 
-			resp, err := b.executeEmbeddings(ctx, batchRequest)
+			resp, err := b.executeEmbeddingsRequest(ctx, batchRequest, true)
 			if err != nil {
 				return nil, fmt.Errorf("embeddings batch [%d:%d]: %w", start, end, err)
 			}

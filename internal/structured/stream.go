@@ -4,10 +4,71 @@ import (
 	"context"
 	"encoding/json"
 	"fmt"
+	"reflect"
 	"strings"
 
+	"github.com/garyblankenship/wormhole/v4/internal/jsonvalue"
 	"github.com/garyblankenship/wormhole/v4/types"
 )
+
+// These limits mirror providers/internal/stream, which cannot be imported
+// across Go's internal package boundary. Count all received tool state, even
+// when it can later be released, so fragmented streams have a finite budget.
+const (
+	maxStreamCalls = 1024
+	maxStreamBytes = 10 << 20
+	maxStreamDepth = 128
+)
+
+type streamBudget struct{ bytes int }
+
+func (b *streamBudget) account(v reflect.Value, depth int) error {
+	if depth > maxStreamDepth {
+		return fmt.Errorf("structured result exceeds streaming limit")
+	}
+	if !v.IsValid() {
+		return nil
+	}
+	// Include per-value overhead so empty maps, arrays and pending deltas are bounded.
+	b.bytes += 16
+	if b.bytes > maxStreamBytes {
+		return fmt.Errorf("structured result exceeds streaming limit")
+	}
+	switch v.Kind() {
+	case reflect.Interface, reflect.Pointer:
+		if !v.IsNil() {
+			return b.account(v.Elem(), depth+1)
+		}
+	case reflect.String:
+		b.bytes += v.Len()
+	case reflect.Map:
+		it := v.MapRange()
+		for it.Next() {
+			if err := b.account(it.Key(), depth+1); err != nil {
+				return err
+			}
+			if err := b.account(it.Value(), depth+1); err != nil {
+				return err
+			}
+		}
+	case reflect.Slice, reflect.Array:
+		for i := 0; i < v.Len(); i++ {
+			if err := b.account(v.Index(i), depth+1); err != nil {
+				return err
+			}
+		}
+	case reflect.Struct:
+		for i := 0; i < v.NumField(); i++ {
+			if err := b.account(v.Field(i), depth+1); err != nil {
+				return err
+			}
+		}
+	}
+	if b.bytes > maxStreamBytes {
+		return fmt.Errorf("structured result exceeds streaming limit")
+	}
+	return nil
+}
 
 type streamedCall struct {
 	id, name, args string
@@ -30,7 +91,7 @@ func chunkDeltas(chunk types.TextChunk) []types.ToolCall {
 
 // reconcileCall returns the streamed call a delta belongs to. Out-of-order or
 // reindexed carriers are matched by identifier before a new slot is allocated.
-func reconcileCall(calls map[int]*streamedCall, delta types.ToolCall) *streamedCall {
+func reconcileCall(calls map[int]*streamedCall, delta types.ToolCall) (*streamedCall, error) {
 	index := delta.Index
 	call := calls[index]
 	if delta.ID != "" && call != nil && call.id != "" && call.id != delta.ID {
@@ -50,13 +111,16 @@ func reconcileCall(calls map[int]*streamedCall, delta types.ToolCall) *streamedC
 		}
 	}
 	if call == nil {
+		if len(calls) >= maxStreamCalls {
+			return nil, fmt.Errorf("structured result exceeds streaming limit")
+		}
 		call = &streamedCall{}
 		calls[index] = call
 	}
 	if delta.ID != "" {
 		call.id = delta.ID
 	}
-	return call
+	return call, nil
 }
 
 func deltaName(delta types.ToolCall) string {
@@ -69,9 +133,8 @@ func deltaName(delta types.ToolCall) string {
 	return ""
 }
 
-// absorb folds one delta into the accumulated call state and enforces the
-// streaming size budget.
-func (call *streamedCall) absorb(delta types.ToolCall) error {
+// absorb folds a delta already charged to the stream budget into the call.
+func (call *streamedCall) absorb(delta types.ToolCall) {
 	if name := deltaName(delta); name != "" {
 		if call.name == "" || strings.HasPrefix(name, call.name) {
 			call.name = name
@@ -85,10 +148,6 @@ func (call *streamedCall) absorb(delta types.ToolCall) error {
 	if delta.Arguments != nil {
 		call.arguments = types.CloneMap(delta.Arguments)
 	}
-	if len(call.args)+len(call.name) > 10<<20 || len(call.pending) >= maxSchemaWork {
-		return fmt.Errorf("structured result exceeds streaming limit")
-	}
-	return nil
 }
 
 // reveal forwards application-tool deltas and keeps synthetic result deltas
@@ -97,13 +156,14 @@ func (call *streamedCall) reveal(visible []types.ToolCall, delta types.ToolCall)
 	if call.application {
 		return append(visible, delta)
 	}
-	call.pending = append(call.pending, types.CloneToolCalls([]types.ToolCall{delta})[0])
+	if call.name == ResultToolName {
+		call.pending = nil
+		return visible
+	}
+	call.pending = append(call.pending, types.CloneToolCall(delta))
 	if call.name != "" && !strings.HasPrefix(ResultToolName, call.name) {
 		call.application = true
 		visible = append(visible, call.pending...)
-		call.pending = nil
-	} else if call.name == ResultToolName {
-		// The reserved name is complete; its arguments stay private.
 		call.pending = nil
 	}
 	return visible
@@ -111,13 +171,21 @@ func (call *streamedCall) reveal(visible []types.ToolCall, delta types.ToolCall)
 
 // projectDeltas folds every delta into tracker state and returns the calls that
 // are forwardable so far.
-func projectDeltas(calls map[int]*streamedCall, deltas, visible []types.ToolCall) ([]types.ToolCall, error) {
+func projectDeltas(budget *streamBudget, calls map[int]*streamedCall, deltas, visible []types.ToolCall) ([]types.ToolCall, error) {
 	for _, delta := range deltas {
-		call := reconcileCall(calls, delta)
-		if err := call.absorb(delta); err != nil {
+		if err := budget.account(reflect.ValueOf(delta), 0); err != nil {
 			return visible, err
 		}
+		call, err := reconcileCall(calls, delta)
+		if err != nil {
+			return visible, err
+		}
+		call.absorb(delta)
 		visible = call.reveal(visible, delta)
+		if call.application {
+			call.args = ""
+			call.arguments = nil
+		}
 	}
 	return visible, nil
 }
@@ -155,7 +223,9 @@ func finalizeCalls(calls map[int]*streamedCall, visible []types.ToolCall) (*stre
 func applyFinalResult(schema types.Schema, chunk *types.TextChunk, result *streamedCall) error {
 	var value any
 	if result.args != "" {
-		if err := json.Unmarshal([]byte(result.args), &value); err != nil {
+		var err error
+		value, err = jsonvalue.Decode([]byte(result.args))
+		if err != nil {
 			return err
 		}
 	} else {
@@ -172,8 +242,10 @@ func applyFinalResult(schema types.Schema, chunk *types.TextChunk, result *strea
 	if chunk.Delta != nil {
 		chunk.Delta.Content = chunk.Text
 	}
-	finish := types.FinishReasonStop
-	chunk.FinishReason = &finish
+	if chunk.FinishReason == nil || !chunk.FinishReason.IsIncomplete() {
+		finish := types.FinishReasonStop
+		chunk.FinishReason = &finish
+	}
 	return nil
 }
 
@@ -219,6 +291,7 @@ func StreamTools(ctx context.Context, schema types.Schema, in <-chan types.TextC
 	go func() {
 		defer close(out)
 		calls := map[int]*streamedCall{}
+		budget := &streamBudget{}
 		send := func(chunk types.TextChunk) bool {
 			select {
 			case out <- chunk:
@@ -244,6 +317,10 @@ func StreamTools(ctx context.Context, schema types.Schema, in <-chan types.TextC
 				return
 			}
 			if chunk.ResponseMetadata != nil && pendingMetadata == nil {
+				if err := budget.account(reflect.ValueOf(chunk.ResponseMetadata), 0); err != nil {
+					send(types.TextChunk{Error: err})
+					return
+				}
 				pendingMetadata = chunk.ResponseMetadata
 			}
 			if chunk.Error != nil {
@@ -251,7 +328,7 @@ func StreamTools(ctx context.Context, schema types.Schema, in <-chan types.TextC
 				return
 			}
 			deltas := chunkDeltas(chunk)
-			visible, err := projectDeltas(calls, deltas, make([]types.ToolCall, 0, len(deltas)))
+			visible, err := projectDeltas(budget, calls, deltas, nil)
 			if err != nil {
 				send(types.TextChunk{Error: err})
 				return

@@ -205,6 +205,6 @@ func (s *streamFragmentAccumulator) finish() []types.ToolCall {
 		out = append(out, toolCall)
 	}
 	// A later usage, finish, or error event must not emit these calls again.
-	s.discard(nil)
+	_ = s.discard(nil)
 	return out
 }

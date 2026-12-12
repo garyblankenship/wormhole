@@ -85,8 +85,8 @@ func (b *AgentBuilder) Run(ctx context.Context, prompt string) (*AgentResult, er
 			return nil, fmt.Errorf("agent step %d: %w", step, err)
 		}
 
-		// No tool calls — final response
-		if len(resp.ToolCalls) == 0 {
+		// Leave calls from incomplete turns on the response for inspection only.
+		if len(resp.ToolCalls) == 0 || resp.FinishReason.IsIncomplete() {
 			event := StepEvent{
 				Step:     step,
 				Response: resp,
@@ -105,7 +105,20 @@ func (b *AgentBuilder) Run(ctx context.Context, prompt string) (*AgentResult, er
 		}
 
 		// Execute tool calls
-		toolResults := executor.ExecuteAll(ctx, resp.ToolCalls)
+		toolResults, encoded := executor.executeAll(ctx, resp.ToolCalls, true)
+
+		// Freeze the continuation before callbacks can mutate the response or
+		// typed results. Replay exactly the JSON accepted by output validation.
+		// Thinking carries the signed reasoning block required for tool replay.
+		assistantMsg := types.CloneMessage(&types.AssistantMessage{
+			Content:   resp.Text,
+			ToolCalls: resp.ToolCalls,
+			Thinking:  resp.Thinking,
+		})
+		request.Messages = append(request.Messages, assistantMsg)
+		for i, result := range toolResults {
+			request.Messages = append(request.Messages, buildToolResultMessageWithEncoding(result, encoded[i]))
+		}
 
 		event := StepEvent{
 			Step:        step,
@@ -116,19 +129,6 @@ func (b *AgentBuilder) Run(ctx context.Context, prompt string) (*AgentResult, er
 		}
 		steps = append(steps, event)
 		b.fireStepEvent(event)
-
-		// Build conversation continuation. Thinking carries the signed reasoning
-		// block so Anthropic extended-thinking + tool_use replay doesn't hard-400.
-		assistantMsg := &types.AssistantMessage{
-			Content:   resp.Text,
-			ToolCalls: resp.ToolCalls,
-			Thinking:  resp.Thinking,
-		}
-
-		request.Messages = append(request.Messages, assistantMsg)
-		for _, toolResultMsg := range executor.BuildToolResultMessages(toolResults) {
-			request.Messages = append(request.Messages, toolResultMsg)
-		}
 	}
 
 	return &AgentResult{

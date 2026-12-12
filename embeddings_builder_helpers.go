@@ -6,6 +6,7 @@ import (
 	"encoding/binary"
 	"math"
 
+	"github.com/garyblankenship/wormhole/v4/internal/embeddingbatch"
 	"github.com/garyblankenship/wormhole/v4/types"
 )
 
@@ -31,9 +32,27 @@ func validEmbeddingEncodingFormat(format types.EmbeddingEncodingFormat) bool {
 	return format == "" || format == types.EmbeddingEncodingFloat || format == types.EmbeddingEncodingBase64
 }
 
-func (b *EmbeddingsRequestBuilder) executeEmbeddings(ctx context.Context, request *types.EmbeddingsRequest) (*types.EmbeddingsResponse, error) {
+func (b *EmbeddingsRequestBuilder) executeEmbeddingsRequest(ctx context.Context, request *types.EmbeddingsRequest, batched bool) (*types.EmbeddingsResponse, error) {
+	if batched {
+		ctx = embeddingbatch.WithBatch(ctx, request.Input)
+	}
 	return executeProviderOperation(ctx, &b.CommonBuilder, "embeddings", func(ctx context.Context, provider types.Provider) (*types.EmbeddingsResponse, error) {
+		if batched && b.getWormhole().providerMiddleware != nil {
+			if err := validateEmbeddingBatchInput(provider, *request); err != nil {
+				return nil, err
+			}
+		}
+		original := ctx
 		handler := func(ctx context.Context, forwarded types.EmbeddingsRequest) (*types.EmbeddingsResponse, error) {
+			if batched {
+				ctx = embeddingbatch.Forward(original, ctx)
+				if err := embeddingbatch.ValidateInput(ctx, forwarded.Input); err != nil {
+					return nil, err
+				}
+				if err := validateEmbeddingBatchInput(provider, forwarded); err != nil {
+					return nil, err
+				}
+			}
 			count, err := embeddingRequestInputCount(provider, forwarded)
 			if err != nil {
 				return nil, err
@@ -64,6 +83,24 @@ func (b *EmbeddingsRequestBuilder) executeEmbeddings(ctx context.Context, reques
 		}
 		return response, nil
 	})
+}
+
+func validateEmbeddingBatchInput(provider types.Provider, request types.EmbeddingsRequest) error {
+	if err := embeddingbatch.ValidateOptions(request.ProviderOptions); err != nil {
+		return err
+	}
+	for {
+		if validator, ok := provider.(interface {
+			ValidateEmbeddingBatchInput(types.EmbeddingsRequest) error
+		}); ok {
+			return validator.ValidateEmbeddingBatchInput(request)
+		}
+		wrapper, ok := provider.(*types.ProviderWrapper)
+		if !ok {
+			return nil
+		}
+		provider = wrapper.Unwrap()
+	}
 }
 
 func embeddingRequestInputCount(provider types.Provider, request types.EmbeddingsRequest) (int, error) {

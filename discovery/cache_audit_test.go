@@ -133,3 +133,34 @@ func TestAuditLargeLegacyFallsBackAndRemains(t *testing.T) {
 		t.Fatalf("oversized file removed: %v", err)
 	}
 }
+
+func TestModelCacheClearPreservesAmbiguousShards(t *testing.T) {
+	t.Parallel()
+	const identity = `{"schema_version":1,"provider":"foo"`
+	const timestamp = `,"timestamp":"2026-01-01T00:00:00Z"`
+	for name, contents := range map[string]string{
+		"foreign file":      identity + `,"notes":"keep"}`,
+		"missing models":    identity + timestamp + `}`,
+		"null models":       identity + timestamp + `,"models":null}`,
+		"missing timestamp": identity + `,"models":[]}`,
+		"zero timestamp":    identity + `,"timestamp":"0001-01-01T00:00:00Z","models":[]}`,
+		"unknown field":     identity + timestamp + `,"models":[],"notes":"keep"}`,
+		"trailing object":   identity + timestamp + `,"models":[]} {}`,
+	} {
+		t.Run(name, func(t *testing.T) {
+			c := newFileBackedCache(t)
+			paths := []string{c.getLegacyProviderFilePath("foo"), c.getProviderFilePath("foo")}
+			for _, path := range paths {
+				if err := os.WriteFile(path, []byte(contents), 0o600); err != nil {
+					t.Fatal(err)
+				}
+			}
+			c.Clear()
+			for _, path := range paths {
+				if got, err := os.ReadFile(path); err != nil || string(got) != contents {
+					t.Fatalf("Clear changed %s: got %q, error = %v", path, got, err)
+				}
+			}
+		})
+	}
+}

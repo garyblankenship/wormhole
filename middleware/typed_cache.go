@@ -88,40 +88,38 @@ func typedCache[Req any, Resp any](m *TypedCacheMiddleware, operation string, ct
 		return response, nil, false, nil
 	}
 	if m.canCoordinateFill(ctx) {
-		if identity := fillIdentity; identity != "" {
-			flight, leader := m.fills.join(key, identity, m.config.MaxConcurrentFills)
-			if flight != nil {
-				if !leader {
-					value, ok, waitErr := waitCacheFill(ctx, flight)
-					if waitErr != nil {
-						var zero Resp
-						return zero, waitErr
-					}
-					if ok {
-						if response, ok := clonedCacheResponse[Resp](value); ok {
-							return response, nil
-						}
-					}
-					// A failed/canceled leader cannot own another caller's outcome.
-					// Retry with the waiter's original context and request.
-					response, _, _, err := fill()
-					return response, err
+		flight, leader := m.fills.join(key, fillIdentity, m.config.MaxConcurrentFills)
+		if flight != nil {
+			if !leader {
+				value, ok, waitErr := waitCacheFill(ctx, flight)
+				if waitErr != nil {
+					var zero Resp
+					return zero, waitErr
 				}
-				// Another leader may have finished between the first Get and join.
-				// Recheck storage before issuing another downstream call.
-				if cached, ok := m.config.Cache.Get(key); ok {
-					if response, ok := clonedCacheResponse[Resp](cached); ok {
-						m.fills.finish(key, identity, flight, cached, true)
+				if ok {
+					if response, ok := clonedCacheResponse[Resp](value); ok {
 						return response, nil
 					}
 				}
-				var shared any
-				var shareable bool
-				defer func() { m.fills.finish(key, identity, flight, shared, shareable) }()
-				response, stored, ok, err := fill()
-				shared, shareable = stored, ok
+				// A failed/canceled leader cannot own another caller's outcome.
+				// Retry with the waiter's original context and request.
+				response, _, _, err := fill()
 				return response, err
 			}
+			// Another leader may have finished between the first Get and join.
+			// Recheck storage before issuing another downstream call.
+			if cached, ok := m.config.Cache.Get(key); ok {
+				if response, ok := clonedCacheResponse[Resp](cached); ok {
+					m.fills.finish(key, fillIdentity, flight, cached, true)
+					return response, nil
+				}
+			}
+			var shared any
+			var shareable bool
+			defer func() { m.fills.finish(key, fillIdentity, flight, shared, shareable) }()
+			response, stored, ok, err := fill()
+			shared, shareable = stored, ok
+			return response, err
 		}
 	}
 	response, _, _, err := fill()

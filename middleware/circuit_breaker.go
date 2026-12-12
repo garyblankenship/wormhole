@@ -175,7 +175,7 @@ func (cb *CircuitBreaker) recordError(cycle uint64, err error) error {
 	defer cb.mu.Unlock()
 	wrapped := wrapIfNotWormholeError("circuit_breaker", err)
 	if cb.cycle == cycle {
-		cb.handleError(nil, wrapped)
+		_, wrapped = cb.handleError(nil, wrapped)
 	}
 	return wrapped
 }

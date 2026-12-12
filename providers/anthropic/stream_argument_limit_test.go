@@ -113,3 +113,72 @@ func TestAuditToolArgumentOverflowCancelsBeforeDelivery(t *testing.T) {
 		t.Fatal("overflow left the stream open")
 	}
 }
+
+func TestAuditToolCallCountLimitIncludingCollisions(t *testing.T) {
+	for _, collision := range []bool{false, true} {
+		t.Run(fmt.Sprintf("collision=%v", collision), func(t *testing.T) {
+			acc := newStreamFragmentAccumulator()
+			for i := range providerstream.MaxToolCalls {
+				index := i
+				if collision {
+					index = 0
+				}
+				if err := acc.add([]types.ToolCall{{Index: index, ID: fmt.Sprint(i)}}); err != nil {
+					t.Fatalf("call %d: %v", i, err)
+				}
+			}
+			if err := acc.add([]types.ToolCall{{Index: providerstream.MaxToolCalls, ID: "overflow"}}); !errors.Is(err, types.ErrStreamToolCallsLimit) {
+				t.Fatalf("overflow error = %v", err)
+			}
+			if len(acc.calls) != 0 || len(acc.order) != 0 {
+				t.Fatal("overflow retained partial calls")
+			}
+		})
+	}
+}
+
+func TestAuditToolMetadataBudgetTracksReplacements(t *testing.T) {
+	acc := newStreamFragmentAccumulator()
+	large := strings.Repeat("x", providerstream.MaxToolMetadataBytes-2)
+	if err := acc.add([]types.ToolCall{{ID: "i", Type: "t", Function: &types.ToolCallFunction{Name: large}}}); err != nil {
+		t.Fatalf("exact budget rejected: %v", err)
+	}
+	if err := acc.add([]types.ToolCall{{Name: "short"}}); err != nil {
+		t.Fatalf("replacement rejected: %v", err)
+	}
+	if err := acc.add([]types.ToolCall{{ID: strings.Repeat("y", providerstream.MaxToolMetadataBytes)}}); !errors.Is(err, types.ErrStreamToolCallsLimit) {
+		t.Fatalf("metadata overflow error = %v", err)
+	}
+	if len(acc.calls) != 0 || len(acc.order) != 0 {
+		t.Fatal("overflow retained partial calls")
+	}
+}
+
+func TestAuditToolMetadataOverflowDeliversUsageAndStops(t *testing.T) {
+	input := make(chan types.StreamChunk, 2)
+	input <- types.StreamChunk{Usage: &types.Usage{PromptTokens: 7}}
+	input <- types.StreamChunk{Usage: &types.Usage{CompletionTokens: 3}, Delta: &types.ChunkDelta{ToolCalls: []types.ToolCall{{
+		Name: strings.Repeat("n", providerstream.MaxToolMetadataBytes+1),
+	}}}}
+	canceled := make(chan struct{})
+	output := (&Provider{}).accumulatingStream(context.Background(), input, sync.OnceFunc(func() { close(canceled) }))
+	<-output
+	chunk := <-output
+	if !errors.Is(chunk.Error, types.ErrStreamToolCallsLimit) {
+		t.Fatalf("overflow error = %v", chunk.Error)
+	}
+	if chunk.Usage == nil || chunk.Usage.PromptTokens != 7 || chunk.Usage.CompletionTokens != 3 {
+		t.Fatalf("usage = %+v", chunk.Usage)
+	}
+	if chunk.Delta != nil && len(chunk.Delta.ToolCalls) != 0 || len(chunk.ToolCalls) != 0 || chunk.ToolCall != nil {
+		t.Fatal("overflow emitted partial calls")
+	}
+	if _, ok := <-output; ok {
+		t.Fatal("overflow left stream open")
+	}
+	select {
+	case <-canceled:
+	case <-time.After(time.Second):
+		t.Fatal("overflow did not cancel upstream")
+	}
+}

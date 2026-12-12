@@ -84,7 +84,7 @@ func toChatUsage(usage *types.Usage) *ChatUsage {
 func normalizedFinishReason(reason types.FinishReason) types.FinishReason {
 	switch reason {
 	case types.FinishReasonStop, types.FinishReasonLength, types.FinishReasonToolCalls,
-		types.FinishReasonContentFilter, types.FinishReasonOther:
+		types.FinishReasonContentFilter, types.FinishReasonIncomplete, types.FinishReasonOther:
 		return reason
 	default:
 		return types.FinishReasonOther

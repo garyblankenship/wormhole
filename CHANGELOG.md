@@ -1,5 +1,14 @@
 # Changelog
 
+## v4.1.2 (2026-12-12)
+
+### Fixes
+- Preserve large numbers and precise decimals in structured results, tool arguments and proxy requests. Values that would lose precision can now arrive as `json.Number`.
+- Stop automatic tool execution on incomplete turns, enforce tool choice before dispatch and reuse validated tool output across agent callbacks.
+- Reject input overrides and reordering in `GenerateBatched` so embeddings stay aligned with the caller's inputs.
+- Isolate cached responses and idempotent replays by request and caller. Prevent late requests from changing a newer circuit breaker cycle.
+- Bound retained tool and proxy stream data, and guard discovery cache reads and updates against oversized or stale entries.
+
 ## v4.1.1 (2026-12-12)
 
 ### Fixes

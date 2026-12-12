@@ -28,6 +28,11 @@ func completedResponsesEnvelope(resp *types.TextResponse, model string, customTo
 		outputs = append(outputs, completedToolOutput(call, len(outputs), customTools[call.Name]))
 	}
 	status, incompleteDetails := responsesStatus(resp.FinishReason)
+	if status == "incomplete" {
+		for i := range outputs {
+			outputs[i].Status = status
+		}
+	}
 	return responsesEnvelope{ID: "resp_" + id, Object: "response", CreatedAt: created.Unix(), Status: status, Model: model,
 		Output: outputs, Usage: toResponsesUsage(resp.Usage), Error: nil, IncompleteDetails: incompleteDetails}
 }
@@ -38,6 +43,8 @@ func responsesStatus(reason types.FinishReason) (string, any) {
 		return "incomplete", map[string]string{"reason": "max_output_tokens"}
 	case types.FinishReasonContentFilter:
 		return "incomplete", map[string]string{"reason": "content_filter"}
+	case types.FinishReasonIncomplete:
+		return "incomplete", nil
 	default:
 		return "completed", nil
 	}

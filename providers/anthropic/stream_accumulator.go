@@ -26,6 +26,7 @@ type streamFragmentAccumulator struct {
 	ambiguous     bool // wire indices are not distinguishable; follow recency
 	synthetic     int  // next synthetic slot key for collided indices
 	argumentBytes int
+	metadataBytes int
 }
 
 func newStreamFragmentAccumulator() *streamFragmentAccumulator {
@@ -34,52 +35,76 @@ func newStreamFragmentAccumulator() *streamFragmentAccumulator {
 
 func (s *streamFragmentAccumulator) add(frags []types.ToolCall) error {
 	for _, fragment := range frags {
-		if fragment.Function != nil {
-			if len(fragment.Function.Arguments) > providerstream.MaxToolArgumentsBytes-s.argumentBytes {
-				clear(s.calls)
-				s.order = nil
-				return types.ErrStreamToolArgumentsLimit
-			}
-			s.argumentBytes += len(fragment.Function.Arguments)
-		}
 		index := fragment.Index
 		call, exists := s.calls[index]
-		if fragment.ID != "" && exists && call.id != "" && call.id != fragment.ID {
-			// A second distinct tool_use block reuses this index: the wire omits
-			// distinguishable indices. Separate calls by identity from here on.
-			s.ambiguous = true
-			s.synthetic--
-			index = s.synthetic
+		collision := fragment.ID != "" && exists && call.id != "" && call.id != fragment.ID
+		if collision {
+			// A reused wire index denotes a distinct call; continuations follow it.
+			index = s.synthetic - 1
 			call, exists = nil, false
-		} else if fragment.ID == "" && s.ambiguous {
-			// Continuations after a detected collision follow the most recent call.
-			if len(s.order) > 0 {
-				index = s.order[len(s.order)-1]
-				call, exists = s.calls[index], true
+		} else if fragment.ID == "" && s.ambiguous && len(s.order) > 0 {
+			index = s.order[len(s.order)-1]
+			call, exists = s.calls[index], true
+		}
+		if !exists && len(s.calls) >= providerstream.MaxToolCalls {
+			s.discardCalls()
+			return types.ErrStreamToolCallsLimit
+		}
+
+		var id, typ, name string
+		if exists {
+			id, typ, name = call.id, call.typ, call.name
+		}
+		oldMetadata := len(id) + len(typ) + len(name)
+		if fragment.ID != "" {
+			id = fragment.ID
+		}
+		if fragment.Type != "" {
+			typ = fragment.Type
+		}
+		if fragment.Name != "" {
+			name = fragment.Name
+		}
+		if fragment.Function != nil && fragment.Function.Name != "" && name == "" {
+			name = fragment.Function.Name
+		}
+		// Check each field against the remaining budget before retaining it.
+		metadata := s.metadataBytes - oldMetadata
+		for _, field := range []string{id, typ, name} {
+			if len(field) > providerstream.MaxToolMetadataBytes-metadata {
+				s.discardCalls()
+				return types.ErrStreamToolCallsLimit
 			}
+			metadata += len(field)
+		}
+		if fragment.Function != nil && len(fragment.Function.Arguments) > providerstream.MaxToolArgumentsBytes-s.argumentBytes {
+			s.discardCalls()
+			return types.ErrStreamToolArgumentsLimit
+		}
+		if collision {
+			s.ambiguous = true
+			s.synthetic = index
 		}
 		if !exists {
 			call = &accumulatedToolCall{}
 			s.calls[index] = call
 			s.order = append(s.order, index)
 		}
-		if fragment.ID != "" {
-			call.id = fragment.ID
-		}
-		if fragment.Type != "" {
-			call.typ = fragment.Type
-		}
-		if fragment.Name != "" {
-			call.name = fragment.Name
-		}
+		call.id, call.typ, call.name = id, typ, name
+		s.metadataBytes = metadata
 		if fragment.Function != nil {
-			if fragment.Function.Name != "" && call.name == "" {
-				call.name = fragment.Function.Name
-			}
+			s.argumentBytes += len(fragment.Function.Arguments)
 			call.args = append(call.args, fragment.Function.Arguments...)
 		}
 	}
 	return nil
+}
+
+func (s *streamFragmentAccumulator) discardCalls() {
+	clear(s.calls)
+	s.order = nil
+	s.argumentBytes = 0
+	s.metadataBytes = 0
 }
 
 func (s *streamFragmentAccumulator) finish() []types.ToolCall {
@@ -246,7 +271,13 @@ func (s *streamAssembly) apply(chunk types.StreamChunk) types.StreamChunk {
 	if !s.flushed {
 		if err := s.tools.add(pendingFragments(&chunk)); err != nil {
 			s.flushed = true
-			return types.StreamChunk{Error: err}
+			chunk.Error = err
+			chunk.ToolCall = nil
+			chunk.ToolCalls = nil
+			if chunk.Delta != nil {
+				chunk.Delta.ToolCalls = nil
+			}
+			return chunk
 		}
 	}
 	settleToolCalls(&chunk, s.tools, &s.flushed)

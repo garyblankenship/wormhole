@@ -1,9 +1,13 @@
 package wormhole
 
 import (
+	"context"
+	"strings"
 	"sync"
 	"testing"
 	"time"
+
+	"github.com/garyblankenship/wormhole/v4/types"
 )
 
 func TestRemoveIdempotencyEntryOnlyRemovesCurrentEntry(t *testing.T) {
@@ -190,7 +194,7 @@ func TestIdempotencyClearDuringFlightDoesNotStrandWaiters(t *testing.T) {
 		t.Fatal("clear did not permit a new idempotency entry")
 	}
 
-	old.value = "old response"
+	old.payload = []byte(`"old response"`)
 	client.completeIdempotencyEntry(old, time.Now(), time.Hour)
 	close(old.ready)
 
@@ -204,5 +208,81 @@ func TestIdempotencyClearDuringFlightDoesNotStrandWaiters(t *testing.T) {
 	defer client.idempotencyMu.Unlock()
 	if client.idempotencyCache["same"] != current {
 		t.Fatal("cleared owner overwrote the newer current entry")
+	}
+}
+
+func TestIdempotencyUnsafeResponseReplayDoesNotRepeatEffect(t *testing.T) {
+	for _, opaque := range []any{func() {}, make(chan int)} {
+		client := New(WithIdempotencyKey("unsafe-replay"), WithDiscovery(false))
+		calls := 0
+		generate := func(context.Context) (*types.StructuredResponse, error) {
+			calls++
+			return &types.StructuredResponse{Metadata: map[string]any{"opaque": opaque}}, nil
+		}
+		owner, err := executeTrackedRequest(context.Background(), client, "structured", "request", generate)
+		if err != nil || owner == nil {
+			t.Fatalf("owner = %v, error = %v", owner, err)
+		}
+		for range 2 {
+			duplicate, err := executeTrackedRequest(context.Background(), client, "structured", "request", generate)
+			if duplicate != nil || err == nil || !strings.Contains(err.Error(), "cannot be safely replayed") {
+				t.Fatalf("duplicate = %v, error = %v", duplicate, err)
+			}
+		}
+		if calls != 1 {
+			t.Fatalf("provider calls = %d, want 1", calls)
+		}
+		_ = client.Shutdown(context.Background())
+	}
+}
+
+func TestIdempotencyTextReplayIsDetached(t *testing.T) {
+	client := New(WithIdempotencyKey("text-replay"), WithDiscovery(false))
+	t.Cleanup(func() { _ = client.Shutdown(context.Background()) })
+	calls := 0
+	generate := func(context.Context) (*types.TextResponse, error) {
+		calls++
+		return &types.TextResponse{Metadata: map[string]any{"items": []any{"original"}}}, nil
+	}
+	owner, err := executeTrackedRequest(context.Background(), client, "text", "request", generate)
+	if err != nil {
+		t.Fatal(err)
+	}
+	owner.Metadata["items"].([]any)[0] = "owner mutation"
+	first, err := executeTrackedRequest(context.Background(), client, "text", "request", generate)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got := first.Metadata["items"].([]any)[0]; got != "original" {
+		t.Fatalf("first item = %q", got)
+	}
+	first.Metadata["items"].([]any)[0] = "follower mutation"
+	second, err := executeTrackedRequest(context.Background(), client, "text", "request", generate)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got := second.Metadata["items"].([]any)[0]; got != "original" {
+		t.Fatalf("second item = %q", got)
+	}
+	if calls != 1 {
+		t.Fatalf("provider calls = %d, want 1", calls)
+	}
+}
+
+func TestIdempotencyTextCannotReplayOpaqueMetadata(t *testing.T) {
+	client := New(WithIdempotencyKey("opaque-text"), WithDiscovery(false))
+	t.Cleanup(func() { _ = client.Shutdown(context.Background()) })
+	calls := 0
+	generate := func(context.Context) (*types.TextResponse, error) {
+		calls++
+		return &types.TextResponse{Metadata: map[string]any{"channel": make(chan int)}}, nil
+	}
+	owner, err := executeTrackedRequest(context.Background(), client, "text", "request", generate)
+	if err != nil || owner == nil {
+		t.Fatalf("owner = %v, error = %v", owner, err)
+	}
+	duplicate, err := executeTrackedRequest(context.Background(), client, "text", "request", generate)
+	if err == nil || duplicate != nil || calls != 1 {
+		t.Fatalf("duplicate = %v, error = %v, calls = %d", duplicate, err, calls)
 	}
 }

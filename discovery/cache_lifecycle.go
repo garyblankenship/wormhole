@@ -55,14 +55,7 @@ func (c *ModelCache) ownsLegacyFile() bool {
 		return false
 	}
 	var fileCache FileCache
-	decoder := json.NewDecoder(bytes.NewReader(data))
-	decoder.DisallowUnknownFields()
-	if decoder.Decode(&fileCache) != nil || fileCache.Version != "1" || fileCache.Updated.IsZero() || len(fileCache.Entries) == 0 {
-		return false
-	}
-	// Reject trailing values as well as entries whose identity is unclear.
-	var extra json.RawMessage
-	if decoder.Decode(&extra) != io.EOF {
+	if !decodeOwnedCacheFile(data, &fileCache) || fileCache.Version != "1" || fileCache.Updated.IsZero() || len(fileCache.Entries) == 0 {
 		return false
 	}
 	for provider, entry := range fileCache.Entries {
@@ -71,6 +64,14 @@ func (c *ModelCache) ownsLegacyFile() bool {
 		}
 	}
 	return true
+}
+
+// Deletion requires a single known document, even when the read path could
+// tolerate extra fields from another writer.
+func decodeOwnedCacheFile(data []byte, target any) bool {
+	decoder := json.NewDecoder(bytes.NewReader(data))
+	decoder.DisallowUnknownFields()
+	return decoder.Decode(target) == nil && decoder.Decode(new(json.RawMessage)) == io.EOF
 }
 
 // clearProviderFiles removes only provider-specific cache files whose complete
@@ -121,7 +122,8 @@ func (c *ModelCache) ownsProviderShard(path string) bool {
 		return false
 	}
 	var entry CacheEntry
-	if err := json.Unmarshal(data, &entry); err != nil || entry.SchemaVersion != cacheSchemaVersion || entry.Provider == "" {
+	if !decodeOwnedCacheFile(data, &entry) || entry.SchemaVersion != cacheSchemaVersion ||
+		entry.Provider == "" || entry.Timestamp.IsZero() || entry.Models == nil {
 		return false
 	}
 

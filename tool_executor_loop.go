@@ -88,6 +88,12 @@ func (e *ToolExecutor) executeWithToolSnapshot(
 		if name == "" && tool.Function != nil {
 			name = tool.Function.Name
 		}
+		// Freeze dispatch eligibility before middleware or the provider sees the request.
+		if choice := request.ToolChoice; choice != nil {
+			if choice.Type == types.ToolChoiceTypeNone || (choice.Type == types.ToolChoiceTypeSpecific && choice.ToolName != name) {
+				continue
+			}
+		}
 		allowed[name] = struct{}{}
 	}
 
@@ -106,9 +112,8 @@ func (e *ToolExecutor) executeWithToolSnapshot(
 			return nil, fmt.Errorf("provider returned a nil response (iteration %d)", iteration)
 		}
 
-		// Check if there are tool calls
-		if len(response.ToolCalls) == 0 {
-			// No more tool calls - return final response
+		// An incomplete turn can still contain syntactically valid calls.
+		if len(response.ToolCalls) == 0 || response.FinishReason.IsIncomplete() {
 			return response, nil
 		}
 		if err := e.validateToolCallBatch(response.ToolCalls); err != nil {

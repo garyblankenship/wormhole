@@ -4,6 +4,7 @@ import (
 	"context"
 	"net/http"
 
+	"github.com/garyblankenship/wormhole/v4/internal/embeddingbatch"
 	"github.com/garyblankenship/wormhole/v4/types"
 )
 
@@ -18,8 +19,17 @@ func (p *Provider) Embeddings(ctx context.Context, request types.EmbeddingsReque
 		payload["dimensions"] = *request.Dimensions
 	}
 
-	// Merge provider-specific options (allows overriding any parameter)
-	for k, v := range p.Config.MergedProviderOptions(request.Model, request.ProviderOptions) {
+	// Wrapper middleware may have changed the model or options after preflight.
+	options := p.Config.MergedProviderOptions(request.Model, request.ProviderOptions)
+	if embeddingbatch.Active(ctx) {
+		if err := embeddingbatch.ValidateInput(ctx, request.Input); err != nil {
+			return nil, err
+		}
+		if err := embeddingbatch.ValidateOptions(options); err != nil {
+			return nil, err
+		}
+	}
+	for k, v := range options {
 		payload[k] = v
 	}
 

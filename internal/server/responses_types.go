@@ -67,6 +67,11 @@ type responsesTool struct {
 	Parameters  map[string]any `json:"parameters,omitempty"`
 }
 
+func (t *responsesTool) UnmarshalJSON(data []byte) error {
+	type plain responsesTool
+	return decodePreciseJSON(data, (*plain)(t))
+}
+
 type responsesExecution struct {
 	builder     *wormhole.TextRequestBuilder
 	model       string

@@ -375,3 +375,28 @@ func TestProxyModelsCodexCompatibility(t *testing.T) {
 	require.NoError(t, json.Unmarshal(standard.Body.Bytes(), &standardBody))
 	assert.Contains(t, standardBody, "data")
 }
+
+func TestProxyResponsesIncompleteToolStatus(t *testing.T) {
+	t.Parallel()
+	calls := []types.ToolCall{{ID: "call", Name: "run", Function: &types.ToolCallFunction{Name: "run", Arguments: "{}"}}}
+	for _, reason := range []types.FinishReason{types.FinishReasonLength, types.FinishReasonContentFilter, types.FinishReasonIncomplete} {
+		t.Run(string(reason), func(t *testing.T) {
+			env := completedResponsesEnvelope(&types.TextResponse{Text: "partial", ToolCalls: calls, FinishReason: reason}, "model", nil)
+			require.Equal(t, "incomplete", env.Status)
+			require.Len(t, env.Output, 2)
+			for _, item := range env.Output {
+				assert.Equal(t, "incomplete", item.Status)
+			}
+			mock := wmtest.NewMockProvider("openai").WithStreamChunks([]types.TextChunk{
+				{Text: "partial"}, {ToolCalls: calls, FinishReason: &reason},
+			})
+			rec := performRequest(newTestProxy(mock), http.MethodPost, "/v1/responses", `{"model":"glm-5.2","input":"go","stream":true}`)
+			require.Equal(t, http.StatusOK, rec.Code, rec.Body.String())
+			body := rec.Body.String()
+			assert.Contains(t, body, "response.incomplete")
+			assert.NotContains(t, body, "response.completed")
+			assert.NotContains(t, body, `"status":"completed"`)
+			assert.Contains(t, body, `"type":"function_call"`)
+		})
+	}
+}

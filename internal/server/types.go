@@ -38,6 +38,11 @@ type ChatToolFunction struct {
 	Parameters  map[string]any `json:"parameters,omitempty"`
 }
 
+func (f *ChatToolFunction) UnmarshalJSON(data []byte) error {
+	type plain ChatToolFunction
+	return decodePreciseJSON(data, (*plain)(f))
+}
+
 // ChatToolCall is an OpenAI-format tool call on a response/delta or an inbound
 // assistant message. Index is set only on streaming deltas.
 type ChatToolCall struct {

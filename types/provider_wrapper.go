@@ -2,6 +2,8 @@ package types
 
 import (
 	"context"
+
+	"github.com/garyblankenship/wormhole/v4/internal/embeddingbatch/constraint"
 )
 
 // ReferenceImageSupport is an optional image-adapter capability. Third-party
@@ -68,7 +70,12 @@ func (w *ProviderWrapper) Structured(ctx context.Context, request StructuredRequ
 
 // Embeddings implements embeddings with middleware
 func (w *ProviderWrapper) Embeddings(ctx context.Context, request EmbeddingsRequest) (*EmbeddingsResponse, error) {
-	handler := w.chain.ApplyEmbeddings(w.provider.Embeddings)
+	handler := w.chain.ApplyEmbeddings(func(next context.Context, forwarded EmbeddingsRequest) (*EmbeddingsResponse, error) {
+		if !constraint.Matches(ctx, forwarded.Input) {
+			return nil, NewValidationError("input", "batch_override", nil, "GenerateBatched cannot change batch input or order")
+		}
+		return w.provider.Embeddings(constraint.Forward(ctx, next), forwarded)
+	})
 	return handler(ctx, request)
 }
 

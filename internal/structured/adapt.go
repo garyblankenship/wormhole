@@ -209,6 +209,8 @@ func FinishTools(schema types.Schema, response *types.TextResponse) (*types.Text
 	out := *response
 	out.Text = string(b)
 	out.ToolCalls = nil
-	out.FinishReason = types.FinishReasonStop
+	if !out.FinishReason.IsIncomplete() {
+		out.FinishReason = types.FinishReasonStop
+	}
 	return &out, nil
 }
