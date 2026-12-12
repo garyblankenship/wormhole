@@ -2,6 +2,7 @@ package discovery
 
 import (
 	"encoding/json"
+	"log"
 	"os"
 	"time"
 
@@ -28,6 +29,15 @@ func (c *ModelCache) Get(provider string) ([]*types.ModelInfo, bool) {
 
 	// L2: Check file cache (if enabled)
 	if c.enableFileCache {
+		lock := c.getProviderLock(provider)
+		lock.RLock()
+		c.memoryMu.RLock()
+		entry, ok := c.memory[provider]
+		c.memoryMu.RUnlock()
+		if ok && c.memoryEntryFresh(entry, time.Now()) {
+			lock.RUnlock()
+			return cloneModels(entry.Models), true
+		}
 		if entry, ok, migration := c.loadFromFileLifecycleHeld(provider); ok {
 			// Reload disk-backed entries at most once per memoryTTL, without
 			// extending the catalog's original fileTTL.
@@ -39,11 +49,13 @@ func (c *ModelCache) Get(provider string) ([]*types.ModelInfo, bool) {
 			c.memoryMu.Lock()
 			c.memory[provider] = entry
 			c.memoryMu.Unlock()
+			lock.RUnlock()
 			if migration != nil {
 				releaseLifecycle = !c.scheduleMigrationLifecycleHeld(provider, migration)
 			}
 			return cloneModels(entry.Models), true
 		}
+		lock.RUnlock()
 	}
 
 	// L3: Return fallback (indicates stale/offline)
@@ -87,28 +99,38 @@ func (c *ModelCache) Set(provider string, models []*types.ModelInfo) {
 	c.muClosed.RLock()
 	defer c.muClosed.RUnlock()
 
-	models = cloneModels(models)
-	entry := &CacheEntry{
-		Models:    models,
-		Timestamp: time.Now(),
-		Provider:  provider,
-	}
+	c.setLifecycleHeld(provider, models)
+}
 
-	// L1: Memory cache
+// setLifecycleHeld publishes memory and disk in the same provider order.
+func (c *ModelCache) setLifecycleHeld(provider string, models []*types.ModelInfo) {
+	lock := c.getProviderLock(provider)
+	lock.Lock()
+	defer lock.Unlock()
+
+	entry := &CacheEntry{
+		SchemaVersion: cacheSchemaVersion,
+		Models:        cloneModels(models),
+		Timestamp:     time.Now(),
+		Provider:      provider,
+	}
 	c.memoryMu.Lock()
 	c.memory[provider] = entry
 	c.memoryMu.Unlock()
-
-	// L2: File cache (if enabled)
 	if c.enableFileCache && !c.closed {
-		c.saveToFileLifecycleHeld(provider, models)
+		if err := c.persistEntry(provider, entry); err != nil {
+			log.Print("warning: failed to persist model cache")
+		}
 	}
 }
 
 // loadFromFile loads models from persistent file cache
 func (c *ModelCache) loadFromFile(provider string) ([]*types.ModelInfo, bool) {
 	c.muClosed.RLock()
+	lock := c.getProviderLock(provider)
+	lock.RLock()
 	entry, ok, migration := c.loadFromFileLifecycleHeld(provider)
+	lock.RUnlock()
 	if migration != nil && c.scheduleMigrationLifecycleHeld(provider, migration) {
 		return entry.Models, ok
 	}
@@ -120,15 +142,11 @@ func (c *ModelCache) loadFromFile(provider string) ([]*types.ModelInfo, bool) {
 }
 
 func (c *ModelCache) loadFromFileLifecycleHeld(provider string) (*CacheEntry, bool, *CacheEntry) {
-	// Use a per-provider read lock for consistency.
-	lock := c.getProviderLock(provider)
-	lock.RLock()
-
+	// The caller holds the provider read lock through memory promotion.
 	// Try the current provider-specific file first.
 	providerPath := c.getProviderFilePath(provider)
 	data, err := os.ReadFile(providerPath) // #nosec G304 - path validated via ValidatePath
 	if err == nil {
-		lock.RUnlock()
 		entry, ok := c.decodeProviderShard(data, provider)
 		if !ok {
 			return nil, false, nil
@@ -139,13 +157,11 @@ func (c *ModelCache) loadFromFileLifecycleHeld(provider string) (*CacheEntry, bo
 		return entry, true, nil
 	}
 	if !os.IsNotExist(err) {
-		lock.RUnlock()
 		return nil, false, nil
 	}
 
 	legacyPath := c.getLegacyProviderFilePath(provider)
 	data, err = os.ReadFile(legacyPath) // #nosec G304 - path validated via ValidatePath
-	lock.RUnlock()
 	if err == nil {
 		entry, ok := c.decodeProviderShard(data, provider)
 		if !ok {

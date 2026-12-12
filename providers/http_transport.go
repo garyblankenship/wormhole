@@ -2,6 +2,7 @@ package providers
 
 import (
 	"crypto/tls"
+	"errors"
 	"net"
 	"net/http"
 	"time"
@@ -55,20 +56,26 @@ func buildSecureHTTPClient(timeout time.Duration, tlsConfig *config.TLSConfig, t
 		tlsClientConfig = tlsConfig.ApplyToTLSConfig(nil)
 	}
 
+	var transport *http.Transport
 	if tc != nil {
-		// Compute cache key based on transport configuration and base URL
 		key := transportConfig.CacheKey(baseURL)
-		if transport, ok := tc.get(key); ok {
-			return &http.Client{Transport: transport, Timeout: timeout}
+		var ok bool
+		transport, ok = tc.get(key)
+		if !ok {
+			tc.recordMiss()
+			transport = newTransportFromConfig(transportConfig, tlsClientConfig)
+			tc.set(key, transport)
 		}
-		tc.recordMiss()
-		transport := newTransportFromConfig(transportConfig, tlsClientConfig)
-		tc.set(key, transport)
-		return &http.Client{Transport: transport, Timeout: timeout}
+	} else {
+		transport = newTransportFromConfig(transportConfig, tlsClientConfig)
 	}
-
-	transport := newTransportFromConfig(transportConfig, tlsClientConfig)
-	return &http.Client{Transport: transport, Timeout: timeout}
+	return &http.Client{
+		Transport: transport,
+		Timeout:   timeout,
+		CheckRedirect: func(*http.Request, []*http.Request) error {
+			return errors.New("provider redirects are not allowed")
+		},
+	}
 }
 
 func approvedTLSConfig(tlsConfig *config.TLSConfig) *config.TLSConfig {

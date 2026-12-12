@@ -5,6 +5,7 @@ import (
 	"errors"
 	"fmt"
 	"io"
+	"log/slog"
 	"maps"
 	"net/http"
 	"slices"
@@ -89,9 +90,16 @@ func decodeRequestBody(w http.ResponseWriter, r *http.Request, dst any) error {
 }
 
 func writeJSON(w http.ResponseWriter, status int, v any) {
+	err := http.NewResponseController(w).SetWriteDeadline(time.Now().Add(streamWriteTimeout))
+	if err != nil && !errors.Is(err, http.ErrNotSupported) {
+		slog.Warn("failed to set proxy response deadline")
+		return
+	}
 	w.Header().Set("Content-Type", "application/json")
 	w.WriteHeader(status)
-	_ = json.NewEncoder(w).Encode(v)
+	if err := json.NewEncoder(w).Encode(v); err != nil {
+		slog.Warn("failed to write proxy response")
+	}
 }
 
 func writeError(w http.ResponseWriter, status int, code, message, errType string) {

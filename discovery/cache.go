@@ -3,7 +3,6 @@ package discovery
 import (
 	"crypto/sha256"
 	"encoding/hex"
-	"encoding/json"
 	"fmt"
 	"log"
 	"os"
@@ -159,20 +158,7 @@ func (c *ModelCache) migrateToShardedLifecycleHeld(provider string, entry *Cache
 	// Stamp current schema version (legacy monolithic entries predate this field)
 	entry.SchemaVersion = cacheSchemaVersion
 
-	// Marshal entry to JSON
-	data, err := json.MarshalIndent(entry, "", "  ")
-	if err != nil {
-		return // Can't marshal, skip migration
-	}
-
-	// Ensure directory exists
-	dir := filepath.Dir(providerPath)
-	if err := os.MkdirAll(dir, 0750); err != nil {
-		return // Can't create directory, skip
-	}
-
-	// Write atomically (unique temp path + fsync before rename)
-	if err := c.writeShard(providerPath, data); err != nil {
-		return // Can't write, skip
+	if err := c.persistEntry(provider, entry); err != nil {
+		log.Print("warning: failed to migrate model cache")
 	}
 }

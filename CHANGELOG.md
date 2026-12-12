@@ -1,5 +1,12 @@
 # Changelog
 
+## v4.1.1 (2026-12-12)
+
+### Fixes
+- Keep model-cache memory and disk publications aligned, and prevent an in-flight discovery fetch from undoing a cache clear.
+- Preserve a timeout error when a streaming consumer falls behind. Bound proxy JSON response writes.
+- Reject provider HTTP redirects to prevent credentials from being forwarded. Configure provider URLs to point directly to the intended endpoint.
+
 ## v4.1.0 (2026-12-04)
 
 ### Features

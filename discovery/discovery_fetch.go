@@ -27,6 +27,9 @@ func (s *DiscoveryService) fetchModels(ctx context.Context, provider string, sta
 	fetchCtx, cancel := context.WithTimeout(serviceCtx, 30*time.Second)
 	defer cancel()
 
+	s.cache.muClosed.RLock()
+	generation := s.cache.clearGen
+	s.cache.muClosed.RUnlock()
 	models, err := fetcher.FetchModels(fetchCtx)
 	key := accountCacheKey(provider, fetcher)
 	if err != nil {
@@ -43,8 +46,12 @@ func (s *DiscoveryService) fetchModels(ctx context.Context, provider string, sta
 		return nil, fmt.Errorf("failed to fetch models: %w", err)
 	}
 
-	// Update cache
-	s.cache.Set(key, models)
+	// A clear invalidates fetches admitted before its generation change.
+	s.cache.muClosed.RLock()
+	if !s.cache.closed && s.cache.clearGen == generation {
+		s.cache.setLifecycleHeld(key, models)
+	}
+	s.cache.muClosed.RUnlock()
 
 	return models, nil
 }

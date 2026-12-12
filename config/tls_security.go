@@ -63,7 +63,7 @@ func (c TLSConfig) ApplyToTLSConfig(base *tls.Config) *tls.Config {
 	if len(c.CipherSuites) > 0 {
 		result.CipherSuites = c.CipherSuites
 	}
-	result.InsecureSkipVerify = c.InsecureSkipVerify
+	result.InsecureSkipVerify = c.InsecureSkipVerify // #nosec G402 -- explicit caller-controlled TLS option; secure by default
 	if c.RootCAs != nil {
 		result.RootCAs = c.RootCAs
 	}

@@ -2,6 +2,8 @@ package discovery
 
 import (
 	"encoding/json"
+	"fmt"
+	"log"
 	"os"
 	"path/filepath"
 	"time"
@@ -9,49 +11,34 @@ import (
 	"github.com/garyblankenship/wormhole/v4/types"
 )
 
-// saveToFile persists models to file cache
+// saveToFile persists models independently while retaining lifecycle ownership.
 func (c *ModelCache) saveToFile(provider string, models []*types.ModelInfo) {
 	c.muClosed.RLock()
 	defer c.muClosed.RUnlock()
-
 	if c.closed {
 		return
 	}
-	c.saveToFileLifecycleHeld(provider, models)
-}
-
-// saveToFileLifecycleHeld persists models while its caller retains lifecycle
-// read ownership. Lifecycle ownership must precede provider locks.
-func (c *ModelCache) saveToFileLifecycleHeld(provider string, models []*types.ModelInfo) {
-	// Get or create provider-specific lock
 	lock := c.getProviderLock(provider)
 	lock.Lock()
 	defer lock.Unlock()
-
-	// Create entry
-	entry := &CacheEntry{
-		SchemaVersion: cacheSchemaVersion,
-		Models:        models,
-		Timestamp:     time.Now(),
-		Provider:      provider,
+	entry := &CacheEntry{SchemaVersion: cacheSchemaVersion, Models: models, Timestamp: time.Now(), Provider: provider}
+	if err := c.persistEntry(provider, entry); err != nil {
+		log.Print("warning: failed to persist model cache")
 	}
+}
 
-	// Marshal to JSON
+// persistEntry requires the provider lock and retains the entry's acquisition time.
+func (c *ModelCache) persistEntry(provider string, entry *CacheEntry) error {
 	data, err := json.MarshalIndent(entry, "", "  ")
 	if err != nil {
-		return // Can't marshal, skip save
+		return fmt.Errorf("marshal cache entry: %w", err)
 	}
-
-	// Write to provider-specific file
 	providerPath := c.getProviderFilePath(provider)
-	// Ensure directory exists
-	dir := filepath.Dir(providerPath)
-	if err := os.MkdirAll(dir, 0750); err != nil {
-		return // Can't create directory, skip save
+	if err := os.MkdirAll(filepath.Dir(providerPath), 0750); err != nil {
+		return fmt.Errorf("create cache directory: %w", err)
 	}
-
-	// Write atomically (unique temp path + fsync before rename)
 	if err := c.writeShard(providerPath, data); err != nil {
-		return // Can't write, skip
+		return fmt.Errorf("write cache shard: %w", err)
 	}
+	return nil
 }

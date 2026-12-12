@@ -62,6 +62,7 @@ func (m *TypedTimeoutMiddleware) ApplyText(next types.TextHandler) types.TextHan
 // Note: Streaming requires special handling to maintain timeout during the stream
 func (m *TypedTimeoutMiddleware) ApplyStream(next types.StreamHandler) types.StreamHandler {
 	return func(ctx context.Context, request types.TextRequest) (<-chan types.StreamChunk, error) {
+		parent := ctx
 		ctx, cancel := context.WithTimeout(ctx, m.timeout)
 
 		type result struct {
@@ -97,9 +98,23 @@ func (m *TypedTimeoutMiddleware) ApplyStream(next types.StreamHandler) types.Str
 				}
 
 				sendCtxErr := func() {
+					if parent.Err() != nil {
+						return
+					}
+					// A queued chunk has not reached the consumer. Replace it if
+					// necessary so timeout is never mistaken for a clean EOF.
 					select {
 					case wrappedStream <- types.StreamChunk{Error: ctx.Err()}:
+						return
 					default:
+					}
+					select {
+					case <-wrappedStream:
+					default:
+					}
+					select {
+					case wrappedStream <- types.StreamChunk{Error: ctx.Err()}:
+					case <-parent.Done():
 					}
 				}
 
@@ -107,6 +122,9 @@ func (m *TypedTimeoutMiddleware) ApplyStream(next types.StreamHandler) types.Str
 					select {
 					case chunk, ok := <-res.stream:
 						if !ok {
+							if ctx.Err() != nil {
+								sendCtxErr()
+							}
 							return
 						}
 						select {
